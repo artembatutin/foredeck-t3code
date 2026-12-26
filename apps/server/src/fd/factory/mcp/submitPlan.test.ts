@@ -1,14 +1,10 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  EnvironmentId,
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { FactoryDeliveryId, FactoryPlan, FactoryTaskId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
@@ -20,7 +16,7 @@ import * as Schema from "effect/Schema";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
-import { Tool } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
 import * as DocumentText from "../../../provider/DocumentText.ts";
 
 // Loaded before the MCP modules, as the core toolkit tests do, so their import cycle resolves.
@@ -144,7 +140,7 @@ const layer = FactoryService.layer.pipe(
   Layer.provideMerge(SqlitePersistence.layerMemory),
   Layer.provideMerge(
     Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-      resolveLink: () => undefined,
+      resolveLink: () => Effect.undefined,
     }),
   ),
   Layer.provideMerge(GitVcsDriver.layer),

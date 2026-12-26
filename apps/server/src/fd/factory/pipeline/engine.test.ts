@@ -1,9 +1,9 @@
-// @effect-diagnostics nodeBuiltinImport:off - the import scan reads module sources synchronously, outside any Effect program.
+// oxlint-disable effecttsgo/node-builtin-import -- the import scan reads module sources synchronously, outside any Effect program.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodeURL from "node:url";
 
-import { RunId, ThreadId } from "@t3tools/contracts";
+import { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
 import { parseSync } from "vite-plus";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -216,7 +216,7 @@ describe("the engine's imports", () => {
   };
 
   /** Types from the contracts are the only package imports a pure engine module may have. */
-  const ALLOWED_TYPE_IMPORTS = new Set(["@t3tools/contracts", "@t3tools/contracts/fd/factory"]);
+  const ALLOWED_TYPE_IMPORT = /^@t3tools\/contracts\//;
 
   /**
    * Walks every module the entry reaches through relative imports. Relative imports must stay
@@ -237,7 +237,7 @@ describe("the engine's imports", () => {
           const target = new URL(found.specifier, file);
           if (target.href.startsWith(root.href)) pending.push(target);
           else violations.push(`${name} imports ${found.specifier}`);
-        } else if (!found.typeOnly || !ALLOWED_TYPE_IMPORTS.has(found.specifier)) {
+        } else if (!found.typeOnly || !ALLOWED_TYPE_IMPORT.test(found.specifier)) {
           violations.push(`${name} imports ${found.specifier}`);
         }
       }
@@ -292,7 +292,7 @@ describe("the engine's imports", () => {
       "helper.ts",
       [
         'import * as NodeFS from "node:fs";',
-        'import { RunId } from "@t3tools/contracts";',
+        'import { RunId } from "@t3tools/contracts/baseSchemas";',
         'export const load = () => import("./lazy.ts");',
       ].join("\n"),
     );
@@ -302,7 +302,7 @@ describe("the engine's imports", () => {
         "engine.ts imports effect/Effect",
         "engine.ts imports ../outside.ts",
         "helper.ts imports node:fs",
-        "helper.ts imports @t3tools/contracts",
+        "helper.ts imports @t3tools/contracts/baseSchemas",
         "helper.ts has a dynamic import",
       ],
     });

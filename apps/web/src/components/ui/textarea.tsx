@@ -21,7 +21,7 @@ function Textarea({
       className={
         cn(
           !unstyled &&
-            "relative inline-flex w-full rounded-(--control-radius) border border-input bg-background not-dark:bg-clip-padding text-base text-foreground shadow-(--fd-control-shadow) ring-ring/24 transition-shadow before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] has-focus-visible:has-aria-invalid:border-destructive/64 has-focus-visible:has-aria-invalid:ring-destructive/16 has-aria-invalid:border-destructive/36 has-focus-visible:border-ring has-disabled:opacity-64 has-[:disabled,:focus-visible,[aria-invalid]]:shadow-none has-focus-visible:ring-[3px] has-focus-visible:ring-inset not-has-disabled:has-not-focus-visible:not-has-aria-invalid:before:shadow-(--fd-control-highlight) sm:text-sm dark:has-aria-invalid:ring-destructive/24 dark:not-has-disabled:has-not-focus-visible:not-has-aria-invalid:before:shadow-(--fd-control-highlight)",
+            "relative inline-flex w-full rounded-(--control-radius) border border-input bg-background not-dark:bg-clip-padding text-base text-foreground shadow-(--fd-control-shadow) ring-ring/24 transition-shadow before:pointer-events-none before:absolute before:inset-0 before:rounded-[calc(var(--radius-lg)-1px)] has-focus-visible:has-aria-invalid:border-destructive/64 has-focus-visible:has-aria-invalid:ring-destructive/16 has-aria-invalid:border-destructive/36 has-focus-visible:border-ring has-disabled:opacity-64 has-[:disabled,:focus-visible,[aria-invalid=true]]:shadow-none has-focus-visible:ring-[3px] has-focus-visible:ring-inset not-has-disabled:has-not-focus-visible:not-has-aria-invalid:before:shadow-(--fd-control-highlight) sm:text-sm dark:has-aria-invalid:ring-destructive/24 dark:not-has-disabled:has-not-focus-visible:not-has-aria-invalid:before:shadow-(--fd-control-highlight)",
           className,
         ) || undefined
       }
@@ -48,6 +48,7 @@ function Textarea({
                   }
             }
             data-slot="textarea"
+            dir="auto"
             rows={rows}
             {...mergeProps(defaultProps, props)}
           />

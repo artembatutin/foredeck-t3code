@@ -9,15 +9,13 @@ import {
   type FactoryDeliveryFamily,
   factoryDeliveryFamily,
 } from "@t3tools/client-runtime/fd/factory";
-import {
-  type AssistantOverview,
-  AuthOrchestrationOperateScope,
-  type EnvironmentId,
-  type ProjectId,
-} from "@t3tools/contracts";
+import { AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type AssistantOverview } from "@t3tools/contracts/fd/assistant";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { useEffect, useMemo } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";

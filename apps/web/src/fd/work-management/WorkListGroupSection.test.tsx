@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   const sourceGT = await (await import("gt-react/testing")).getGT();
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource };
 });
 
 const { WorkListGroupSection } = await import("./WorkListGroupSection");

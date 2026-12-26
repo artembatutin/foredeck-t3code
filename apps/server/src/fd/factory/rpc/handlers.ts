@@ -1,4 +1,4 @@
-import { RpcScopeAuthorization } from "@t3tools/contracts";
+import { RpcScopeAuthorization } from "@t3tools/contracts/rpc";
 import {
   FACTORY_WS_METHODS,
   type FactoryDeliveryId,

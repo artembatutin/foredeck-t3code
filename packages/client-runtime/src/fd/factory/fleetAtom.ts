@@ -1,8 +1,9 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDelivery } from "@t3tools/contracts/fd/factory";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { EnvironmentConnectionPhase } from "../../connection/presentation.ts";
@@ -98,7 +99,7 @@ export interface FactoryFleetNotices {
 export function factoryFleetNotices(
   fleet: Pick<FactoryFleetState, "environments" | "failed" | "disconnected">,
   labels: ReadonlyMap<EnvironmentId, string>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryFleetNotices {
   const names = (environmentIds: ReadonlyArray<EnvironmentId>) =>
     environmentIds.map((environmentId) => labels.get(environmentId) ?? environmentId).join(", ");

@@ -1,5 +1,6 @@
-import { EnvironmentId } from "@t3tools/contracts";
-import { AtomRegistry } from "effect/reactivity";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
+import { mSource } from "gt-react-native";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { environmentReleaseCheckAtom, releaseCheckError } from "./environmentUpdateCheck";
@@ -33,7 +34,7 @@ describe("environmentReleaseCheckAtom", () => {
     await vi.advanceTimersByTimeAsync(20_000);
 
     expect(fetchSpy).not.toHaveBeenCalled();
-    expect(releaseCheckError(registry.get(atom))).toBe(
+    expect(releaseCheckError(registry.get(atom), mSource)).toBe(
       "Foredeck does not check for or download updates. Update it by reinstalling from its own repository.",
     );
     unmount();

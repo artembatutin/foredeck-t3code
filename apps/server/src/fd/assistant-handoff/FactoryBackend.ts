@@ -1,4 +1,5 @@
-import { AuthWorkReadScope, type MessageId, ThreadId } from "@t3tools/contracts";
+import { AuthWorkReadScope } from "@t3tools/contracts/auth";
+import { type MessageId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { workItemHeld } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";

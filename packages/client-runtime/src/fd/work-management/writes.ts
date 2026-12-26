@@ -9,7 +9,7 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Option from "effect/Option";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /**
@@ -257,7 +257,7 @@ export const runWorkUndo = async (
 export const workUndoMessage = (
   key: string,
   outcome: WorkUndoOutcome,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null => {
   switch (outcome._tag) {
     case "success":

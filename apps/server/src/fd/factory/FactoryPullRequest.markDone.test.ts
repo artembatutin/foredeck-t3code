@@ -1,9 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  AuthWorkReadScope,
-  PullRequestOperationError,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope } from "@t3tools/contracts/auth";
+import { PullRequestOperationError } from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";

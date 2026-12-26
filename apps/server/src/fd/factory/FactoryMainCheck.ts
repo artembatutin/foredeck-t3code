@@ -1,6 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a workspace identity hashes synchronously.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a workspace identity hashes synchronously.
 import * as NodeCrypto from "node:crypto";
-import { AuthWorkReadScope, AuthWorkWriteScope, ProjectId } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { type FactoryCommand, factoryMainCheckCommand } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as KeyedLock from "@t3tools/shared/KeyedLock";

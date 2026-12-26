@@ -1,8 +1,9 @@
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type PullRequestRef,
   type PullRequestReviewCommentDraft,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/pullRequest";
+import type { PullRequestDiffSide, PullRequestReviewVerdict } from "@t3tools/contracts/pullRequest";
 import {
   AGENT_REVIEW_CONCERNS_MAX,
   type AgentReviewCheck,
@@ -24,16 +25,14 @@ import {
   type AgentReviewStartResult,
   type AgentReviewWriteResult,
 } from "@t3tools/contracts/fd/agent-review";
-import type { PullRequestDiffSide, PullRequestReviewVerdict } from "@t3tools/contracts";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import * as Exit from "effect/Exit";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 
-import { reviewPositionInPatch } from "../../pullRequest/pullRequestReviewPosition.ts";
+import { reviewPositionsInPatch } from "../../pullRequest/pullRequestReviewPosition.ts";
 import { lineAfterCommit, type TrackedLine } from "./lines.ts";
 import { type StoredReview, ReviewStore } from "./persistence/ReviewStore.ts";
 import {
@@ -328,11 +327,7 @@ const make = Effect.gen(function* () {
             checkCommands: project.settings.checkCommands,
           }),
         })
-        .pipe(
-          Effect.onExit((exit) =>
-            Exit.isSuccess(exit) ? Effect.void : store.deleteReview(threadId).pipe(Effect.ignore),
-          ),
-        );
+        .pipe(Effect.onError(() => store.deleteReview(threadId).pipe(Effect.ignore)));
       return { threadId };
     },
   );
@@ -525,18 +520,18 @@ const make = Effect.gen(function* () {
         let cursor: string | undefined;
         for (let page = 0; page < DIFF_PAGES && positions.size < placed.size; page += 1) {
           const diff = yield* ports.diff(ref, { cursor });
-          for (const [concern, tracked] of placed) {
-            if (positions.has(concern.id)) continue;
-            const position = reviewPositionInPatch(
-              diff.patch,
-              tracked.path,
-              tracked.line,
-              concern.side === "left" ? "old" : "new",
-            );
-            if (position === null) continue;
+          const missing = [...placed].flatMap(([concern, { path, line }]) =>
+            positions.has(concern.id)
+              ? []
+              : [{ concern, path, line, side: concern.side === "left" ? "old" : "new" } as const],
+          );
+          const positionOf = reviewPositionsInPatch(diff.patch, missing);
+          for (const { concern, path, line, side } of missing) {
+            const found = positionOf(path, line, side);
+            if (found === null) continue;
             positions.set(concern.id, {
-              path: tracked.path,
-              position,
+              path,
+              ...found,
               body: renderConcernComment(concern),
             });
           }
@@ -621,11 +616,7 @@ const make = Effect.gen(function* () {
               concerns,
             }),
           })
-          .pipe(
-            Effect.onExit((exit) =>
-              Exit.isSuccess(exit) ? Effect.void : store.deleteFix(threadId).pipe(Effect.ignore),
-            ),
-          );
+          .pipe(Effect.onError(() => store.deleteFix(threadId).pipe(Effect.ignore)));
         return {
           mark: withConcernState(input.concernIds, () => ({ type: "fixing", threadId })),
           acted: true,

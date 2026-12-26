@@ -1,4 +1,4 @@
-import type { AcpAdapterV2Flavor } from "@t3tools/provider-acp/server/adapter";
+import type { AcpAdapterFlavor } from "@t3tools/provider-acp/server/adapter";
 import type * as Runtime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -15,9 +15,9 @@ const pendingByRuntime = new WeakMap<Runtime.AcpSessionRuntime["Service"], Map<s
 let sequence = 0;
 
 /** This CLI returns the slash-command RPC before its separate compaction notification settles. */
-export const devinCompaction: Pick<AcpAdapterV2Flavor, "registerExtensions" | "runPrompt"> = {
+export const devinCompaction: Pick<AcpAdapterFlavor, "registerExtensions" | "runPrompt"> = {
   registerExtensions: Effect.fn("devinCompaction.registerExtensions")(function* (
-    context: Parameters<NonNullable<AcpAdapterV2Flavor["registerExtensions"]>>[0],
+    context: Parameters<NonNullable<AcpAdapterFlavor["registerExtensions"]>>[0],
   ) {
     const pending = new Map<string, Pending>();
     pendingByRuntime.set(context.runtime, pending);

@@ -1,8 +1,9 @@
-// @effect-diagnostics nodeBuiltinImport:off - one case reads errors.ts from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- One case reads errors.ts from disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-import { EnvironmentAuthInvalidError, EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { EnvironmentAuthInvalidError } from "@t3tools/contracts/environmentHttp";
 import { describe, expect, it } from "@effect/vitest";
 
 import { DPOP_UNKNOWN_HINT } from "../authorization/dpopFailure.ts";
@@ -11,6 +12,7 @@ import {
   environmentMismatchError,
   isHostCredentialRefusal,
   mapRemoteDpopEnvironmentError,
+  mapRemoteEnvironmentError,
 } from "./errors.ts";
 
 const refusedCredential = (dpopFailureReason?: "time_window") =>
@@ -45,6 +47,81 @@ describe("mapRemoteDpopEnvironmentError", () => {
       reason,
       detail: error.message,
       hop: "server",
+    });
+  });
+
+  it("maps expired and revoked sessions without adding a clock-skew hint", () => {
+    const expired = new EnvironmentAuthInvalidError({
+      code: "auth_invalid",
+      reason: "invalid_credential",
+      credentialFailureReason: "session_expired",
+      traceId: "trace-expired",
+    });
+    const mappedDirect = mapRemoteEnvironmentError(expired);
+    expect(mappedDirect).toMatchObject({
+      _tag: "ConnectionBlockedError",
+      reason: "authentication",
+      failureCause: "session_expired",
+      detail: "The environment session has expired.",
+      hop: "server",
+    });
+    expect(isHostCredentialRefusal(mappedDirect)).toBe(true);
+
+    const mappedDpop = mapRemoteDpopEnvironmentError(expired);
+    expect(mappedDpop).toMatchObject({
+      _tag: "ConnectionBlockedError",
+      reason: "authentication",
+      failureCause: "session_expired",
+      detail: "The environment session has expired.",
+    });
+    expect(mappedDpop.detail).not.toContain("clock skew");
+
+    const revoked = mapRemoteDpopEnvironmentError(
+      new EnvironmentAuthInvalidError({
+        code: "auth_invalid",
+        reason: "invalid_credential",
+        credentialFailureReason: "session_revoked",
+        traceId: "trace-revoked",
+      }),
+    );
+    expect(revoked).toMatchObject({
+      _tag: "ConnectionBlockedError",
+      reason: "authentication",
+      failureCause: "session_revoked",
+      detail: "The environment session was revoked.",
+    });
+    expect(isHostCredentialRefusal(revoked)).toBe(true);
+  });
+
+  it("maps missing credentials and non-clock DPoP proof failures to distinct causes", () => {
+    expect(
+      mapRemoteEnvironmentError(
+        new EnvironmentAuthInvalidError({
+          code: "auth_invalid",
+          reason: "missing_credential",
+          traceId: "trace-missing",
+        }),
+      ),
+    ).toMatchObject({
+      _tag: "ConnectionBlockedError",
+      reason: "authentication",
+      failureCause: "missing_credential",
+      detail: "The environment did not receive credentials for this request.",
+    });
+
+    expect(
+      mapRemoteDpopEnvironmentError(
+        new EnvironmentAuthInvalidError({
+          code: "auth_invalid",
+          reason: "invalid_credential",
+          dpopFailureReason: "request_mismatch",
+          traceId: "trace-dpop",
+        }),
+      ),
+    ).toMatchObject({
+      _tag: "ConnectionBlockedError",
+      reason: "authentication",
+      failureCause: "dpop_proof_rejected",
     });
   });
 

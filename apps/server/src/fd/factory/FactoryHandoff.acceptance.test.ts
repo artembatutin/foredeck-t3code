@@ -1,5 +1,5 @@
 import { assert, describe, it, vi } from "@effect/vitest";
-import { ProviderInstanceId } from "@t3tools/contracts";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,

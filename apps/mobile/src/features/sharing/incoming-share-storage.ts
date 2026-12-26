@@ -1,8 +1,6 @@
 import * as Schema from "effect/Schema";
 import type { File } from "expo-file-system";
-import { msg } from "gt-react-native";
-
-import { m } from "../../i18n/messages";
+import { msg, mSource as m } from "gt-react-native";
 
 import { decodeIncomingShareDraft, type IncomingShareDraft } from "./incoming-share-model";
 

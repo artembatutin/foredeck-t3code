@@ -1,4 +1,5 @@
-import { AuthWorkReadScope, AuthWorkWriteScope, type ThreadId } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   WORK_JIRA_MOVE_MOMENTS,
   workJiraMoveStatus,

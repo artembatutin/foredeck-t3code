@@ -1,6 +1,6 @@
 // Kept to `effect` imports only: it loads on the terminal bridge's per-call fast path.
 // Re-encodes JSON the server just sent, so stringify cannot throw.
-// @effect-diagnostics globalJsonInEffect:off
+// oxlint-disable effecttsgo/global-json-in-effect -- It re-encodes JSON the server just sent.
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
@@ -64,9 +64,15 @@ export const toolHelp = Effect.fn("TerminalBridge.toolHelp")(function* <E>(
 });
 
 const refusalMessage = (error: unknown): string => {
-  const rpcMessage = (error as { readonly rpcError?: { readonly message?: unknown } } | null)
-    ?.rpcError?.message;
-  if (typeof rpcMessage === "string") return rpcMessage;
+  const rpcError = (
+    error as { readonly rpcError?: { readonly code?: unknown; readonly message?: unknown } } | null
+  )?.rpcError;
+  if (typeof rpcError?.message === "string") {
+    // Effect's MCP server words an unknown or hidden tool exactly this way.
+    return rpcError.code === -32602 && /^Tool '.*' not found$/.test(rpcError.message)
+      ? `${rpcError.message}. This command reaches only T3 Code's own tools; tools of other MCP servers are not served here.`
+      : rpcError.message;
+  }
   return error instanceof Error ? error.message : String(error);
 };
 

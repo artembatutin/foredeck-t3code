@@ -1,12 +1,11 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { assert, describe, it } from "@effect/vitest";
 import {
   AuthSettingsWriteScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
-  ProjectId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   WorkItemId,
   workItemHeld,
@@ -1698,7 +1697,12 @@ describe("WorkService links for other modules", () => {
     harness.threads.set(manual, threadShell(manual, alpha));
     // The sweep alone; its event tails are never started.
     const layer = WorkSyncReactor.layer.pipe(
-      Layer.provide(Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({})),
+      Layer.provide(
+        Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({
+          eventLogId: "test-log",
+          holdsCursor: () => true,
+        }),
+      ),
       Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({})),
       Layer.provideMerge(harness.layer),
     );
@@ -1759,7 +1763,12 @@ describe("WorkService links for other modules", () => {
     const thread = ThreadId.make("thread-factory");
     const runId = RunId.make("run-1");
     const layer = WorkSyncReactor.layer.pipe(
-      Layer.provide(Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({})),
+      Layer.provide(
+        Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({
+          eventLogId: "test-log",
+          holdsCursor: () => true,
+        }),
+      ),
       Layer.provide(Layer.mock(Orchestrator.OrchestratorV2)({})),
       Layer.provideMerge(harness.layer),
     );

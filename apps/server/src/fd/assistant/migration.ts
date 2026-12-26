@@ -93,15 +93,18 @@ const tableExists = Effect.fn("AssistantMigration.tableExists")(function* (name:
  */
 export const releaseForkCoreLedger = Effect.fn("releaseForkCoreLedger")(function* () {
   const sql = yield* SqlClient.SqlClient;
+  if (!(yield* tableExists("effect_sql_migrations"))) return;
+  const readRows = sql<{
+    readonly migration_id: number;
+    readonly name: string;
+    readonly created_at: string;
+  }>`SELECT migration_id, name, created_at FROM effect_sql_migrations
+    WHERE migration_id >= 63 AND name IN ${sql.in([...forkCoreNames])}`;
+  // Every start checks this, and a database with nothing to move must not take the write lock.
+  if ((yield* readRows).length === 0) return;
   yield* sql.withTransaction(
     Effect.gen(function* () {
-      if (!(yield* tableExists("effect_sql_migrations"))) return;
-      const rows = yield* sql<{
-        readonly migration_id: number;
-        readonly name: string;
-        readonly created_at: string;
-      }>`SELECT migration_id, name, created_at FROM effect_sql_migrations
-        WHERE migration_id >= 63 AND name IN ${sql.in([...forkCoreNames])}`;
+      const rows = yield* readRows;
       if (rows.length === 0) return;
       const createdAt = new Map(rows.map((row) => [row.name, row.created_at]));
       const portfolioAt = createdAt.get("AssistantPortfolio");
@@ -165,6 +168,8 @@ export const runForkCoreMigrations = Effect.fn("runForkCoreMigrations")(function
         message: `This database's fork migration history would skip required schema migrations: ${skipped.join(", ")}. It was written by a different build; report this history so an upgrade path can be added.`,
       });
     }
+    // The migrator takes the write lock even with nothing to run, as every CLI start would.
+    if (latestRecordedId >= latestForkCoreId) return [];
   }
   const executed = yield* run({
     loader: Migrator.fromRecord(

@@ -1,19 +1,16 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a synchronous hash keeps a version pure.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous hash keeps a version pure.
 import * as NodeCrypto from "node:crypto";
 
+import { CommandId, MessageId, type ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { clientRpcRequiredScopes } from "@t3tools/contracts/clientRpcPermissions";
 import {
   type AssistantReviewGetInput,
   type AssistantReviewSnapshot,
   type AssistantReviewStarted,
   type AssistantReviewStartInput,
-  clientRpcRequiredScopes,
-  CommandId,
-  MessageId,
-  type ProjectId,
-  type RuntimeMode,
-  ThreadId,
-  WS_METHODS,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fd/assistant";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
 import {
   type FactoryCommand,
   type FactoryPromptName,

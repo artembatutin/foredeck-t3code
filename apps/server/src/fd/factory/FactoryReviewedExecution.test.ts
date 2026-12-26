@@ -1,13 +1,9 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  CommandId,
-  type ModelSelection,
-  type ProviderOptionDescriptor,
-  type RunId,
-  type RuntimeMode,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import type { FactoryDeliveryId, FactoryReviewedExecution } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Duration from "effect/Duration";

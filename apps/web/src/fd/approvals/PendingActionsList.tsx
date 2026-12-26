@@ -3,7 +3,7 @@ import {
   factoryPendingActionTarget,
   type FactoryPendingActionsView,
 } from "@t3tools/client-runtime/fd/factory";
-import type { ProjectId, ThreadId } from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
 

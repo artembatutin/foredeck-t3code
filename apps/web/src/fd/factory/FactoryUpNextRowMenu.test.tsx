@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import {
   WorkItemId,
@@ -14,7 +14,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   const sourceGT = await (await import("gt-react/testing")).getGT();
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback, T: passthrough };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource, T: passthrough };
 });
 
 const host = vi.hoisted(() => ({

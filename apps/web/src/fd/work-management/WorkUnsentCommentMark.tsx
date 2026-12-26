@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import { useGT } from "gt-react";
 import { PencilIcon } from "lucide-react";

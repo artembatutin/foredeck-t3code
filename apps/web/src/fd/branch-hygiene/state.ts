@@ -2,7 +2,7 @@ import {
   createBranchHygieneEnvironmentAtoms,
   type DeletedBranch,
 } from "@t3tools/client-runtime/fd/branch-hygiene";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 

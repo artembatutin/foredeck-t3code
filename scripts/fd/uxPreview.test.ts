@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The stubbed ditto copies a fixture app synchronously, as the real one would.
+// oxlint-disable effecttsgo/node-builtin-import -- The stubbed ditto copies a fixture app synchronously, as the real one would.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 
@@ -14,7 +14,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Sink from "effect/Sink";
 import * as Stream from "effect/Stream";
-import { ChildProcessSpawner } from "effect/process";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import Plist from "plist";
 
 import { resolveBuildOptions } from "../build-desktop-artifact.ts";

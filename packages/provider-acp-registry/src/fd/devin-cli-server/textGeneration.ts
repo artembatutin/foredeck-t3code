@@ -1,5 +1,5 @@
 import { readCommandOutput } from "./commandOutput.ts";
-import { TextGenerationError } from "@t3tools/contracts";
+import { TextGenerationError } from "@t3tools/contracts/git";
 import * as AcpSessionRuntime from "@t3tools/provider-acp/server/AcpSessionRuntime";
 import * as Operations from "@t3tools/provider-core/server/textGenerationOperations";
 import * as SecureRandom from "effect/crypto/SecureRandom";

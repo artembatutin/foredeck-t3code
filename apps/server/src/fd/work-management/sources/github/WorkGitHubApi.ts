@@ -9,7 +9,9 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientRequest, type HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpClientRequest from "effect/http/HttpClientRequest";
+import type * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 export {
   GitHubApiAuthenticationError,
@@ -89,16 +91,13 @@ const classify = (input: {
   const { status, headers, body } = input;
   const meta = { status, headers };
   const errors = Option.getOrUndefined(decodeGraphQlErrors(body))?.errors;
-  if (
-    GitHubRequestPolicy.isRateLimited({
-      status,
-      headers,
-      body,
-      ...(errors ? { graphqlErrors: errors } : {}),
-    })
-  ) {
-    return { _tag: "RateLimited", ...meta };
-  }
+  const limited = GitHubRequestPolicy.rateLimitTag({
+    status,
+    headers,
+    body,
+    ...(errors ? { graphqlErrors: errors } : {}),
+  });
+  if (limited !== undefined) return { _tag: limited, ...meta };
   if (status === 401) return { _tag: "Unauthorized", ...meta };
   if (
     status === 404 ||

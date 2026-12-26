@@ -6,7 +6,7 @@ import {
   portfolioRowTitle,
 } from "@t3tools/client-runtime/fd/assistant";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { useGT, useMessages } from "gt-react-native";

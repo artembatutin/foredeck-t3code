@@ -1,3 +1,4 @@
+import { mSource as m } from "gt-react-native";
 import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 import {
   type FactoryPlanConfirmed,
@@ -12,7 +13,7 @@ import {
   factoryReplanRequest,
   type FactoryReplanRequest,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   FactoryDelivery,
   FactoryDeliveryId,
@@ -20,7 +21,7 @@ import type {
 } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** What the Work item screen's plan gate reads of the item's environment. */
 export interface MobilePlanGateInput {

@@ -6,7 +6,7 @@ import {
   workItemTemplateSave,
 } from "@t3tools/client-runtime/fd/work-management";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   WORK_CODE_QUALITY_SEVERITIES,
   WORK_CODE_QUALITY_SOFTWARE_QUALITIES,

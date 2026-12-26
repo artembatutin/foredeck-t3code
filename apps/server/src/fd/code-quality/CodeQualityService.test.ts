@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { PullRequestCheck, ThreadPullRequestWatch } from "@t3tools/contracts";
+import type { PullRequestCheck } from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestWatch } from "@t3tools/contracts/threadPullRequest";
 import { rollupCheckStatuses } from "@t3tools/source-control-core/server/pullRequestChecks";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

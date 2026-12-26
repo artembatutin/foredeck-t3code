@@ -1,6 +1,6 @@
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 
 const mocks = vi.hoisted(() => ({
   available: true,
@@ -13,7 +13,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   const sourceGT = await (await import("gt-react/testing")).getGT();
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback, T: passthrough };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource, T: passthrough };
 });
 vi.mock("../../components/ui/menu", () => ({
   MenuItem: (props: object) => <button data-menu-item {...props} />,

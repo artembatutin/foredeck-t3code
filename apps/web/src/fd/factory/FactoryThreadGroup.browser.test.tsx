@@ -1,5 +1,6 @@
 import type { FactoryGroupedThreadLabel } from "@t3tools/client-runtime/fd/factory";
-import { type ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import { describe, expect, it, vi } from "vite-plus/test";
 
 import { render } from "../../../test/render";
@@ -25,7 +26,7 @@ labels.set(REVIEWER, {
   blockingFindings: null,
 });
 
-const result = (threadId: ThreadId, title: string, resultId: string) => (
+const result = (threadId: ThreadId, title: string, resultIndex: number) => (
   <SidebarSearchResultRow
     isSettled={false}
     thread={makeThreadFixture({ id: threadId, title })}
@@ -36,7 +37,9 @@ const result = (threadId: ThreadId, title: string, resultId: string) => (
     providerEntryByInstanceId={new Map()}
     isHighlighted={false}
     isRouteActive={false}
-    resultId={resultId}
+    resultId={`result-${resultIndex}`}
+    resultIndex={resultIndex}
+    scrollIntoView={false}
     searchMatch={null}
     searchQuery="export"
     onHighlight={() => {}}
@@ -50,8 +53,8 @@ describe("a grouped thread in the sidebar's search results", () => {
   it("says who reviewed what under its title and to a screen reader; another result does not", async () => {
     await using screen = await render(
       <ul role="listbox">
-        {result(REVIEWER, "Review the export", "result-0")}
-        {result(ThreadId.make("thread-own"), "Plan the export", "result-1")}
+        {result(REVIEWER, "Review the export", 0)}
+        {result(ThreadId.make("thread-own"), "Plan the export", 1)}
       </ul>,
     );
     const reviewer = screen.getByRole("option", { name: /Review the export/ });

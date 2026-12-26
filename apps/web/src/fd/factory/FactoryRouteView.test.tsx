@@ -4,7 +4,7 @@ import type {
   FactoryIdleCounts,
   FactoryUpNextList,
 } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,
@@ -30,7 +30,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };

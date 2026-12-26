@@ -1,5 +1,5 @@
 import type { BranchKeepReason } from "@t3tools/contracts/fd/branch-hygiene";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 const KEEP_REASONS = {
@@ -24,7 +24,7 @@ const KEEP_REASONS = {
 } satisfies Record<BranchKeepReason, Parameters<M>[0]>;
 
 /** Why a branch or worktree stays, in a few lowercase words; undefined for one unknown here. */
-export const branchKeepReasonText = (reason: string, resolve: M = mFallback): string | undefined =>
+export const branchKeepReasonText = (reason: string, resolve: M = mSource): string | undefined =>
   Object.hasOwn(KEEP_REASONS, reason)
     ? resolve(KEEP_REASONS[reason as BranchKeepReason])
     : undefined;

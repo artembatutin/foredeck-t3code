@@ -5,7 +5,7 @@ import {
   workWriteOutcome,
   type WorkWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   type WorkItemField,
   type WorkItemPatch,
@@ -47,6 +47,7 @@ import { useStableCallback } from "../../hooks/useStableCallback";
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useAtomQueryRunner } from "../../state/use-atom-query-runner";
+import { menuPointRect } from "../menu-point";
 import { consumeEditEscape } from "./editEscape";
 import { STATUS_LABELS } from "./shared";
 import { workCommands, workEnvironment } from "./state";
@@ -68,10 +69,7 @@ export type WorkQuickUpdate = (
 ) => Promise<WorkWriteOutcome<unknown>>;
 
 /** The item as an edit shows it. */
-export const withWorkQuickShown = (
-  item: WorkItemSummary,
-  shown: WorkQuickShown,
-): WorkItemSummary => {
+const withWorkQuickShown = (item: WorkItemSummary, shown: WorkQuickShown): WorkItemSummary => {
   const { nativePriority, ...rest } = item;
   const native = shown.nativePriority === undefined ? nativePriority : shown.nativePriority;
   return {
@@ -288,7 +286,7 @@ interface MenuPoint {
  * Opens an item's menu from the pointer, Shift+F10, the context-menu key or its "⋯" button. Events
  * from its own popups, which React passes up through the row, are left alone.
  */
-export function useWorkItemMenuOpener() {
+function useWorkItemMenuOpener() {
   const [point, setPoint] = useState<MenuPoint | null>(null);
   const onContextMenu = (event: MouseEvent<HTMLElement>) => {
     if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
@@ -315,7 +313,7 @@ const MENU_PEOPLE = 5;
  * panel's own menu; Assignee lists Me, Unassigned and a few people, and Find a person opens the
  * row's assignee picker.
  */
-export function WorkItemMenu({
+function WorkItemMenu({
   point,
   onClose,
   returnFocus,
@@ -367,8 +365,7 @@ export function WorkItemMenu({
         side="bottom"
         sideOffset={0}
         anchor={{
-          getBoundingClientRect: () =>
-            DOMRect.fromRect({ x: anchor.x, y: anchor.y, width: 0, height: 0 }),
+          getBoundingClientRect: () => menuPointRect(anchor),
         }}
         finalFocus={() => {
           if (!handedOff.current) return anchor.from ?? returnFocus() ?? true;
@@ -484,7 +481,7 @@ export function WorkItemMenu({
  * The title, edited in place: Enter and leaving the field save it, Escape keeps the old one. An
  * empty or unchanged title saves nothing.
  */
-export function WorkTitleEditor({
+function WorkTitleEditor({
   title,
   label,
   onSave,

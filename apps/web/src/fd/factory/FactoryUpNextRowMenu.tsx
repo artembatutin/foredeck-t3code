@@ -1,6 +1,6 @@
 import { FACTORY_QUEUE_TEXT, factoryNeedsOwner } from "@t3tools/client-runtime/fd/factory";
 import { workWriteOutcome } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FACTORY_AUTOPILOT_LABEL, FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { T, useGT, useMessages } from "gt-react";
@@ -17,7 +17,7 @@ import { useFactoryDeliverState, useFactoryStart } from "./hooks";
  * Deliver as a menu item, where the shared Deliver rule allows the item, through the panel's start
  * path; an item waiting on its owner asks first. A refused start is handed to `onError`.
  */
-export function FactoryDeliverMenuItem({
+function FactoryDeliverMenuItem({
   environmentId,
   projectId,
   item,

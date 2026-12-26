@@ -13,6 +13,7 @@ import type {
   BranchUse,
   WorktreeEntry,
 } from "@t3tools/contracts/fd/branch-hygiene";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { type ReactNode, useState } from "react";
 
@@ -40,7 +41,6 @@ import {
 import { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
 import { useServerConfigs } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { FdEmpty, FdFailure, FdInlineError, FdSectionLoading } from "../states";
 import { CleanupDialog } from "./CleanupDialog";
 import { branchCountText, readOnlyText } from "./outcome";
@@ -367,6 +367,7 @@ function BranchRow({
   entry: BranchEntry;
 }) {
   const gt = useGT();
+  const messages = useMessages();
   const position =
     entry.ahead === null || entry.behind === null
       ? undefined
@@ -378,7 +379,9 @@ function BranchRow({
       facts={[
         position,
         entry.unpushed ? gt`not on any remote` : undefined,
-        entry.committedAt === null ? undefined : formatRelativeTimeLabel(entry.committedAt),
+        entry.committedAt === null
+          ? undefined
+          : formatRelativeTimeLabel(entry.committedAt, messages),
         entry.subject,
       ]}
       uses={entry.uses}

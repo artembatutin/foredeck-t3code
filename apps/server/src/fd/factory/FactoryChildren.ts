@@ -1,7 +1,7 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a synchronous hash derives child ids.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous hash derives child ids.
 import * as NodeCrypto from "node:crypto";
 
-import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
 import { FactoryDeliveryId, FactoryTaskId } from "@t3tools/contracts/fd/factory";
 import type {
   WorkItemId,

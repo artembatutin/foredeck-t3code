@@ -1,4 +1,4 @@
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryDelivery,
@@ -7,7 +7,7 @@ import {
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import { Schema } from "effect";
+import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -29,7 +29,7 @@ import {
   factoryWorkRowStatus,
 } from "./fleet.ts";
 import { factoryFleetRowLine, factoryFleetRowStage } from "./fleetRow.ts";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 
 const decodeSettings = Schema.decodeSync(FactoryProjectSettings);
 const envA = EnvironmentId.make("env-a");
@@ -1454,8 +1454,8 @@ describe("factoryWorkRowLine", () => {
       "Enable GitHub Actions on the repository and add the dependency secret",
     );
     // Its Factory row says what was asked, with no action line before it.
-    expect(factoryFleetRowLine(asking!, mFallback)).toMatch(/^The reviewer needs your decision/);
-    expect(factoryFleetRowLine(asking!, mFallback)).toContain(
+    expect(factoryFleetRowLine(asking!, mSource)).toMatch(/^The reviewer needs your decision/);
+    expect(factoryFleetRowLine(asking!, mSource)).toContain(
       "Enable GitHub Actions on the repository and add the dependency secret",
     );
   });

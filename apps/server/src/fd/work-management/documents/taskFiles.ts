@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a filename is hashed synchronously.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a filename is hashed synchronously.
 import * as NodeCrypto from "node:crypto";
 
 import {

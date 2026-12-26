@@ -13,16 +13,16 @@ import {
   type FactoryUpNextList,
   type FactoryUpNextProject,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { msg, useMessages } from "gt-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { msg, mSource, useMessages } from "gt-react";
 import { useEffect } from "react";
 
-import { m } from "../../i18n/messages";
 import { readLocalApi } from "../../localApi";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { environmentSummaries } from "../../state/presentation";
@@ -423,8 +423,8 @@ export function useFactoryPaletteActions() {
           type: "error",
           title:
             openItem === null
-              ? m(msg("Could not deliver the item"))
-              : m(msg`Could not deliver ${{ item: openItem.key }}`),
+              ? mSource(msg("Could not deliver the item"))
+              : mSource(msg`Could not deliver ${{ item: openItem.key }}`),
           description: failure,
         });
       },

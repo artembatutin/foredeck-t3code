@@ -8,7 +8,7 @@ import {
   type FactorySetupRefusal,
   type FactoryStartedDelivery,
 } from "@t3tools/client-runtime/fd/factory";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 
 import { connectionAtomRuntime } from "../../connection/runtime";
 import { environmentServerConfigsAtom } from "../../state/server";

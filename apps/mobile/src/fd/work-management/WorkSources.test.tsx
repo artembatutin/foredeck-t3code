@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { WORK_MANAGEMENT_CAPABILITY, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";

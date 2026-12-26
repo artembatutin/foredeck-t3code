@@ -1,5 +1,5 @@
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
-import { T, useGT } from "gt-react-native";
+import { useMessages, T, useGT } from "gt-react-native";
 import * as Dialog from "../../components/ui/Dialog";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { CameraView, useCameraPermissions } from "expo-camera";
@@ -10,9 +10,9 @@ import {
   useNavigation,
   type StaticScreenProps,
 } from "@react-navigation/native";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { useAtomValue } from "@effect/atom-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Linking, Pressable, StyleSheet, View } from "react-native";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -33,7 +33,6 @@ import {
 import { linkedEnvironmentPrefillAtom } from "./linkedEnvironmentPrefill";
 import { leaveSettingsPage } from "../settings/settings-navigation";
 import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
-import { m } from "../../i18n/messages";
 
 type ConnectionsNewRouteParams = {
   readonly mode?: string;
@@ -72,6 +71,7 @@ function PairingForm({
   readonly routeFor: EnvironmentId | undefined;
   readonly linked: { readonly label: string; readonly host: string | null } | null;
 }) {
+  const m = useMessages();
   const gt = useGT();
   const { connectionPairingUrl, onChangeConnectionPairingUrl, onConnectPress } =
     useRemoteConnections();
@@ -93,9 +93,18 @@ function PairingForm({
   const pairingConnectionError = submitError ?? autoConnect.error;
   const [cameraPermission, requestCameraPermission] = useCameraPermissions();
   const screenFocused = useIsFocused();
+  const mountedRef = useRef(true);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- records unmount so a pairing that settles after this form is gone does not update or navigate
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
   const [scannerLocked, setScannerLocked] = useState(false);
   // A good scan parks the camera so it can't re-read the code over later edits.
-  const [scanComplete, setScanComplete] = useState(false);
+  const [scannerPaused, setScannerPaused] = useState(false);
+  const cameraActive = cameraPermission?.granted === true && screenFocused && !scannerPaused;
 
   const headerIconColor = useUniwindTheme()["--color-icon"];
 
@@ -125,7 +134,7 @@ function PairingForm({
   const handleScanPress = async () => {
     const permission = await requestCameraPermission();
     if (permission.granted) {
-      setScanComplete(false);
+      setScannerPaused(false);
       return;
     }
     if (permission.canAskAgain) return;
@@ -152,7 +161,7 @@ function PairingForm({
       setHostInput(host);
       setCodeInput(code);
       onChangeConnectionPairingUrl(pairingUrl);
-      setScanComplete(true);
+      setScannerPaused(true);
       setScannerLocked(false);
     } catch (error) {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -175,8 +184,10 @@ function PairingForm({
     setIsSubmitting(true);
     onChangeConnectionPairingUrl(pairingUrl);
     const outcome = await onConnectPress(pairingUrl, routeFor);
+    if (!mountedRef.current) return;
     setIsSubmitting(false);
     setSubmitError(outcome.error);
+    if (!navigation.isFocused()) return;
     void Haptics.notificationAsync(
       outcome.ok
         ? Haptics.NotificationFeedbackType.Success
@@ -226,16 +237,14 @@ function PairingForm({
       >
         <View collapsable={false} className="gap-6.5">
           <PairingScanCard
-            cameraActive={cameraPermission?.granted === true && screenFocused && !scanComplete}
+            cameraActive={cameraActive}
             onScan={handleQrScan}
-            onScanPress={() => {
-              void handleScanPress();
-            }}
+            onScanPress={() => void handleScanPress()}
           />
 
           <View collapsable={false} className="gap-2">
             <Text className="px-4 text-sm font-t3-medium text-foreground-muted">
-              <T>Or enter it</T>
+              {gt`Or enter the address and code`}
             </Text>
             <View
               collapsable={false}
@@ -368,7 +377,7 @@ function PairingScanCard(props: {
           )}
         </View>
         <Text className={cn("text-center text-sm", light ? "text-black/70" : "text-white/80")}>
-          {gt`Scan the code from ${{ command: "t3 pair" }} or the desktop's Settings → Sharing & access`}
+          {gt`On desktop, open Settings → Sharing & access or run ${{ command: "t3 pair" }}.`}
         </Text>
       </View>
     </Pressable>

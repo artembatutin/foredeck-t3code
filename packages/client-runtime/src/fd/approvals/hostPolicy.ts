@@ -1,10 +1,8 @@
-import type {
-  ModelSelection,
-  OrchestrationV2ShellSnapshot,
-  RuntimeMode,
-  ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { OrchestrationV2ShellSnapshot } from "@t3tools/contracts/orchestrationV2";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ServerProvider } from "@t3tools/contracts/server";
 import { threadTurnRefusal } from "@t3tools/shared/fd/approvals";
 import * as Schema from "effect/Schema";
 

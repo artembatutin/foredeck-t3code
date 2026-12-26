@@ -1,13 +1,10 @@
 import { RegistryContext, useAtomMount, useAtomValue } from "@effect/atom-react";
-import { AsyncResult, Atom } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
 import { createContext, use, useMemo, useState, type Dispatch, type ReactNode } from "react";
 
 import { mobilePreferencesAtom } from "../../../state/preferences";
-import {
-  navigationCustomizationAvailable,
-  resolveHiddenNavigationTabs,
-  resolveSelectedNavigationTab,
-} from "./navigation-tab-order";
+import { resolveHiddenNavigationTabs, resolveSelectedNavigationTab } from "./navigation-tab-order";
 import {
   initialWorkspaceTabsState,
   resolveWorkspaceTabOrder,
@@ -64,9 +61,7 @@ function resolveWorkspaceTabsSelection(
 ): WorkspaceTabsState {
   const saved = AsyncResult.isSuccess(preferences) ? preferences.value : undefined;
   const order = resolveWorkspaceTabOrder(saved?.navigationTabOrder);
-  const hidden = navigationCustomizationAvailable()
-    ? resolveHiddenNavigationTabs(saved?.hiddenNavigationTabs)
-    : [];
+  const hidden = resolveHiddenNavigationTabs(saved?.hiddenNavigationTabs);
   const selected = resolveSelectedNavigationTab(order, hidden, state.selectedTab);
   return selected && selected !== state.selectedTab
     ? workspaceTabsReducer(state, { type: "select", tab: selected })

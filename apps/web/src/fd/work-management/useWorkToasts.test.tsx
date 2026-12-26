@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { isValidElement, type RefObject } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
@@ -34,7 +34,7 @@ const { setStatus } = vi.hoisted(() => ({
 vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   const sourceGT = await (await import("gt-react/testing")).getGT();
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource };
 });
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => setStatus }));
 vi.mock("../../lib/utils", () => ({ randomUUID: () => "release" }));

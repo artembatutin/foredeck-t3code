@@ -1,5 +1,5 @@
 import { currentDelivery } from "./model.ts";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDelivery, FactoryDeliveryStartInput } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";

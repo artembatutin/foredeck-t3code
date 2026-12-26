@@ -30,10 +30,6 @@ export { settingsNavigationFor } from "./settingsProjectScope";
 /** Change streams and read access other features follow to refresh what they show of Work. */
 export { useReadableWorkEnvironments, useWorkReadable, workEnvironment } from "./state";
 
-/** How Work draws an item's source and names its priority, for features listing Work items. */
-export { WorkPriorityMark, WorkSourceGlyph } from "./shared";
-export { workPriorityLabel } from "./WorkItemFields";
-
 /** A label removal that offers Undo in Work's toasts, for features taking a label off an item. */
 export { removeWorkLabel } from "./removeWorkLabel";
 export { useWorkToasts } from "./useWorkToasts";

@@ -1,7 +1,7 @@
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
-import { mFallback, msg, type M, type Msg } from "gt-i18n";
+import { mSource, msg, type M, type Msg } from "gt-i18n";
 
 import { currentDelivery, FACTORY_STAGE_LABELS, type FactoryStage } from "./model.ts";
 
@@ -48,7 +48,7 @@ const STAGE_ROLES: Partial<Record<FactoryStage, Role>> = {
 export const factoryThreadDeliveries = (
   deliveries: ReadonlyArray<FactoryDelivery>,
   itemRef: WorkItemRef,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ((threadId: ThreadId) => FactoryThreadDelivery | null) => {
   const latest = currentDelivery(deliveries, itemRef);
   const byThread = new Map<ThreadId, FactoryThreadDelivery>();

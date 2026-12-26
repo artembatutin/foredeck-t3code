@@ -5,7 +5,7 @@ import {
   factoryPlanDraft,
   type FactoryPlanGate,
 } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_REPLAN_NOTE_MAX_LENGTH,
   type FactoryDelivery,

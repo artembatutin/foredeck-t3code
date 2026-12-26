@@ -1,4 +1,6 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { mSource } from "gt-react-native";
 import type { DraftComposerImageAttachment } from "../lib/composerImages";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -16,7 +18,7 @@ vi.mock("react-native", () => ({ Alert: { alert: vi.fn() } }));
 vi.mock("react", () => ({}));
 vi.mock("gt-react-native", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react-native")>();
-  return { ...gt, useLocale: () => "en", useMessages: () => gt.mFallback };
+  return { ...gt, useLocale: () => "en", useMessages: () => gt.mSource };
 });
 vi.mock("@effect/atom-react", () => ({}));
 vi.mock("../lib/clock", () => ({}));
@@ -27,6 +29,7 @@ vi.mock("./use-thread-selection", () => ({}));
 vi.mock("./use-thread-detail", () => ({}));
 vi.mock("./use-atom-command", () => ({}));
 vi.mock("./session", () => ({ readEnvironmentScope: () => true }));
+vi.mock("./orchestration", () => ({ orchestrationEnvironment: {} }));
 vi.mock("./preferences", () => ({ mobilePreferencesAtom: {} }));
 vi.mock("./entities", () => ({ useServerConfigs: () => new Map() }));
 vi.mock("./threads", () => ({ environmentThreadDetails: {}, threadEnvironment: {} }));
@@ -51,12 +54,15 @@ import { appendReviewCommentToDraft } from "./use-thread-composer-state";
 const image = (id: string) => ({ id }) as unknown as DraftComposerImageAttachment;
 
 const appendComment = () =>
-  appendReviewCommentToDraft({
-    environmentId: EnvironmentId.make("primary"),
-    threadId: ThreadId.make("thread"),
-    draft: { text: "Look at this", records: [] },
-    attachments: [image("a"), image("b")],
-  });
+  appendReviewCommentToDraft(
+    {
+      environmentId: EnvironmentId.make("primary"),
+      threadId: ThreadId.make("thread"),
+      draft: { text: "Look at this", records: [] },
+      attachments: [image("a"), image("b")],
+    },
+    mSource,
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();

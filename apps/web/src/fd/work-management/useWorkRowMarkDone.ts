@@ -6,7 +6,7 @@ import {
   workUndoMessage,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { part, plural, useGT, useMessages } from "gt-react";
 import type { RefObject } from "react";

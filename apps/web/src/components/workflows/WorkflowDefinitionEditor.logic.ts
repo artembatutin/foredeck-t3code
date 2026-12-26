@@ -1,4 +1,4 @@
-import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
+import { resolveEventKeys } from "@t3tools/shared/keybindingMatching";
 
 /**
  * What a new version of the file on disk means for an editor holding `baseline`. A change that
@@ -24,9 +24,12 @@ export interface DiskChange {
 export const staleAfterSave = (now: DiskChange | null, overwrote: DiskChange | null) =>
   now === overwrote ? null : now;
 
-/** What a failed save or delete says: the error's own sentence, without its class name. */
-export const definitionFailureText = (
-  error: unknown,
-  resolve?: Parameters<typeof thrownErrorMessage>[1],
+/** Plain Cmd+S on macOS or Ctrl+S elsewhere; another modifier makes it a different shortcut. */
+export const isSaveChord = (
+  event: Pick<KeyboardEvent, "key" | "code" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">,
+  mac: boolean,
 ) =>
-  error instanceof Error ? (thrownErrorMessage(error, resolve) ?? error.message) : String(error);
+  (mac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey) &&
+  !event.shiftKey &&
+  !event.altKey &&
+  resolveEventKeys(event).has("s");

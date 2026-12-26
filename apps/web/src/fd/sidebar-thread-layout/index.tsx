@@ -1,4 +1,4 @@
-import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ReactNode } from "react";
 
 import { FactoryThreadGroupToggle, useFactoryAuthorRow } from "~/fd/factory";

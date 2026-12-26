@@ -1,4 +1,4 @@
-import { PositiveInt } from "@t3tools/contracts";
+import { PositiveInt } from "@t3tools/contracts/baseSchemas";
 import { FactoryCriterionCheck, type FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

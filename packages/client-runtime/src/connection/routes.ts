@@ -3,8 +3,10 @@ import {
   isPrivateNetworkHost,
   isSharedAddressSpaceHost,
   isTailnetHost,
+  normalizeHostname,
 } from "@t3tools/shared/hostClassification";
-import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts";
+import { parseUrl } from "@t3tools/shared/url";
+import type { DesktopSshEnvironmentTarget } from "@t3tools/contracts/ipc";
 import * as Option from "effect/Option";
 
 import {
@@ -15,10 +17,11 @@ import {
 import {
   BearerConnectionTarget,
   type ConnectionTarget,
+  type PreparedConnection,
   PrimaryConnectionTarget,
   SshConnectionTarget,
 } from "./model.ts";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type ConnectionRouteKind = "loopback" | "lan" | "tailnet" | "vpn" | "public" | "ssh";
@@ -61,7 +64,7 @@ export function routeEntry(
   return entryWithRoutes(entry, [route]);
 }
 
-export function targetWithLabel(target: ConnectionTarget, label: string): ConnectionTarget {
+function targetWithLabel(target: ConnectionTarget, label: string): ConnectionTarget {
   switch (target._tag) {
     case "PrimaryConnectionTarget":
       return new PrimaryConnectionTarget({ ...target, label });
@@ -70,6 +73,23 @@ export function targetWithLabel(target: ConnectionTarget, label: string): Connec
     case "SshConnectionTarget":
       return new SshConnectionTarget({ ...target, label });
   }
+}
+
+/** Every route of an environment shows the name its server reports; null when all already do. */
+export function routesWithLabel(
+  routes: ReadonlyArray<ConnectionRoute>,
+  label: string,
+): ReadonlyArray<ConnectionRoute> | null {
+  if (routes.every(({ target }) => target.label === label)) return null;
+  return routes.map((route) => ({ ...route, target: targetWithLabel(route.target, label) }));
+}
+
+export function entryWithLabel(
+  entry: ConnectionCatalogEntry,
+  label: string,
+): ConnectionCatalogEntry {
+  const routes = routesWithLabel(connectionRoutes(entry), label);
+  return routes === null ? entry : entryWithRoutes(entry, routes);
 }
 
 export function routeHttpBaseUrl(route: ConnectionRoute): string | null {
@@ -88,11 +108,14 @@ function routeHostname(route: ConnectionRoute): string | null {
   }
 }
 
-function directAddressKind(hostname: string, tailscale = false) {
+export function directAddressKind(hostname: string, tailscale = false) {
   if (isLocalLoopbackHost(hostname)) return "loopback";
   if (tailscale || isTailnetHost(hostname)) return "tailnet";
   if (isSharedAddressSpaceHost(hostname)) return "vpn";
-  return isPrivateNetworkHost(hostname) ? "lan" : "public";
+  // OpenWrt and many home routers name LAN hosts under `.lan`.
+  return isPrivateNetworkHost(hostname) || normalizeHostname(hostname).endsWith(".lan")
+    ? "lan"
+    : "public";
 }
 
 export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind {
@@ -121,6 +144,37 @@ export function connectionRouteKind(route: ConnectionRoute): ConnectionRouteKind
 export function routeKeepsItsHost(route: ConnectionRoute): boolean {
   if (routeHttpBaseUrl(route)?.startsWith("https:") === true) return true;
   return connectionRouteKind(route) === "loopback";
+}
+
+/**
+ * Whether uploads reach the server with no tunnel or forward between. Only then may a
+ * file pass the usual size cap, and the server checks the same from its side.
+ *
+ * The server can confirm a Tailscale peer even when the client dials a custom domain.
+ */
+export function isDirectUploadConnection(
+  connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
+  tailscalePeer = false,
+): boolean {
+  const tag = connection?.target._tag;
+  if (tag !== "PrimaryConnectionTarget" && tag !== "BearerConnectionTarget") return false;
+  try {
+    const kind = directAddressKind(new URL(connection!.httpBaseUrl).hostname, tailscalePeer);
+    return kind === "loopback" || kind === "lan" || kind === "tailnet" || kind === "vpn";
+  } catch {
+    return false;
+  }
+}
+
+/** The kind of route that holds uploads to the usual size cap; null when direct or not connected. */
+export type IndirectUploadRoute = "other";
+
+export function indirectUploadRoute(
+  connection: Pick<PreparedConnection, "target" | "httpBaseUrl"> | null,
+  tailscalePeer = false,
+): IndirectUploadRoute | null {
+  if (connection === null || isDirectUploadConnection(connection, tailscalePeer)) return null;
+  return "other";
 }
 
 /** A loopback or LAN host answers within a few seconds or is not there. */
@@ -190,41 +244,45 @@ function routeAddressKey(route: ConnectionRoute): string | null {
   }
 }
 
-/** The route's label in English. Display sites use `connectionRouteLabelText`. */
-export function connectionRouteLabel(route: ConnectionRoute): string {
-  switch (connectionRouteKind(route)) {
+/** What a direct address is called; a public one by its hostname. */
+export function addressLabelText(
+  kind: ReturnType<typeof directAddressKind>,
+  httpBaseUrl: string | null,
+  resolve: M = mSource,
+): string {
+  switch (kind) {
     case "loopback":
-      return msg("This device");
+      return resolve(msg("This device"));
     case "lan":
       return "LAN";
     case "tailnet":
       // Tailscale Serve answers over HTTPS on the machine's name; the same machine's
       // plain address is another route, so the two are told apart.
-      return routeHttpBaseUrl(route)?.startsWith("https:") === true
-        ? msg("Tailscale HTTPS")
+      return httpBaseUrl?.startsWith("https:") === true
+        ? resolve(msg("Tailscale HTTPS"))
         : "Tailscale";
     case "vpn":
       return "VPN";
+    case "public":
+      return (
+        (httpBaseUrl === null ? null : (parseUrl(httpBaseUrl)?.hostname ?? null)) ??
+        resolve(msg("Remote link"))
+      );
+  }
+}
+
+/** @public */
+export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mSource): string {
+  const kind = connectionRouteKind(route);
+  switch (kind) {
     case "ssh": {
       const profile = Option.getOrNull(route.profile);
       return profile?._tag === "SshConnectionProfile"
         ? `SSH ${profile.target.username ? `${profile.target.username}@` : ""}${profile.target.hostname}`
         : "SSH";
     }
-    case "public":
-      return routeHostname(route) ?? msg("Remote link");
-  }
-}
-
-/** @public */
-export function connectionRouteLabelText(route: ConnectionRoute, resolve: M = mFallback): string {
-  switch (connectionRouteKind(route)) {
-    case "loopback":
-      return resolve(msg("This device"));
-    case "public":
-      return routeHostname(route) ?? resolve(msg("Remote link"));
     default:
-      return connectionRouteLabel(route);
+      return addressLabelText(kind, routeHttpBaseUrl(route), resolve);
   }
 }
 

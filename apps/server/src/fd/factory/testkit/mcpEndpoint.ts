@@ -1,17 +1,17 @@
-import { NodeHttpServer } from "@effect/platform-node";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
+import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import { assert } from "@effect/vitest";
-import {
-  type ProviderDriverKind,
-  ProviderInstanceId,
-  type ServerProvider,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
-import { HttpBody, HttpClient, HttpRouter } from "effect/http";
+import * as HttpBody from "effect/http/HttpBody";
+import * as HttpClient from "effect/http/HttpClient";
+import * as HttpRouter from "effect/http/HttpRouter";
 
 import * as AssetSigner from "../../../assets/AssetSigner.ts";
 import * as DeviceService from "../../../device/DeviceService.ts";
@@ -41,7 +41,9 @@ import * as FeedbackStore from "../../../feedback/FeedbackStore.ts";
 import * as MilestoneHub from "../../../milestones/MilestoneHub.ts";
 import * as ThreadImportService from "../../../orchestration-v2/ThreadImportService.ts";
 import * as ThreadViewers from "../../../orchestration-v2/ThreadViewers.ts";
-import * as HandoffTestkit from "../../../peer/handoff/ThreadHandoff.testkit.ts";
+import * as HandoffTestkit from "../../../../testkit/ThreadHandoffFixtures.ts";
+import * as HomeWidgets from "../../../homeWidgets.ts";
+import * as PullRequestSyncReactor from "../../../orchestration-v2/PullRequestSyncReactor.ts";
 import * as HostResources from "../../../resourceTelemetry/HostResources.ts";
 import * as Workflows from "../../../workflows/Workflows.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";
@@ -85,12 +87,15 @@ const layerStubs = (driver: ProviderDriverKind) =>
       list: () => Effect.succeed([instanceId]),
     }),
     Layer.mock(WorkThreads.WorkThreads)({}),
+    Layer.mock(HomeWidgets.HomeWidgetService)({}),
+    Layer.mock(PullRequestSyncReactor.PullRequestSyncReactor)({}),
     Layer.mock(DeviceService.DeviceService)({}),
     Layer.mock(ScheduledTaskService.ScheduledTaskService)({}),
     Layer.mock(SecretRequests.SecretRequests)({}),
     Layer.mock(PullRequestReviewGuideService.PullRequestReviewGuideService)({}),
     // No forge: the pull request tools stay hidden from these callers.
     Layer.mock(PullRequestService.PullRequestService)({
+      pollsChecks: () => false,
       servesProject: () => Effect.succeed(false),
     }),
     Layer.mock(EnvironmentTheme.EnvironmentThemeService)({}),

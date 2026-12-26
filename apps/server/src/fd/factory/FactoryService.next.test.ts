@@ -3,12 +3,10 @@ import {
   AuthSettingsWriteScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
-  CommandId,
-  ProjectId,
-  ProviderInstanceId,
-  type RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { CommandId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
   FACTORY_AUTOPILOT_LABEL,
   FACTORY_NEEDS_OWNER_LABEL,

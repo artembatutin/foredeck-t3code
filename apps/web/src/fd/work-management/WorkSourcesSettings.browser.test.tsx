@@ -1,6 +1,6 @@
 import appCss from "~/index.css?inline";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { type WorkSource, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { page } from "vite-plus/test/browser";

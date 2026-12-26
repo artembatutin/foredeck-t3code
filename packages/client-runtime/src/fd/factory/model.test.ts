@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ProjectId, ThreadId } from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,
@@ -7,7 +7,7 @@ import {
   type FactoryVerifyReceiptSummary,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import { mFallback, type M, type Msg } from "gt-i18n";
+import { mSource, type M, type Msg } from "gt-i18n";
 
 import {
   currentDelivery,
@@ -343,7 +343,7 @@ describe("factoryStepLabel", () => {
   } as const;
 
   it("passes every step name through the caller's translator", () => {
-    const marked = ((message: string | Msg) => `[${mFallback(message)}]`) as M;
+    const marked = ((message: string | Msg) => `[${mSource(message)}]`) as M;
     for (const key of FACTORY_STAGE_STEP_KEYS) {
       expect(factoryStepLabel(key, marked)).toBe(`[${english[key]}]`);
     }

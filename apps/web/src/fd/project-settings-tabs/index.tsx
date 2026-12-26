@@ -1,7 +1,7 @@
 import { useAtom } from "@effect/atom-react";
 import { Tabs } from "@base-ui/react/tabs";
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { msg, useGT, useMessages, type Msg } from "gt-react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
@@ -11,6 +11,8 @@ import { cn } from "../../lib/utils";
 import { CompactSettingRows } from "../setting-help";
 import { PROJECT_SETTINGS_TABS, type ProjectSettingsTab, projectSettingsTabForHash } from "./tabs";
 
+export { ProjectGitPanel } from "./GitPanel";
+export { ProjectThreadsPanel } from "./ThreadsPanel";
 export { projectSettingsTabForHash };
 
 const TAB_LABELS: Readonly<Record<ProjectSettingsTab, string | Msg>> = {

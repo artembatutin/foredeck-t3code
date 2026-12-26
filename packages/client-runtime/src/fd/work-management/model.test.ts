@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import { mFallback } from "gt-i18n";
+import { mSource } from "gt-i18n";
 import { slugWithoutAiNames } from "@t3tools/shared/fd/publishedNames";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   WorkItemId,
   WorkSourceId,
@@ -437,7 +437,7 @@ describe("workItemSignal", () => {
     } as const;
     const idle = shells([]);
     const label = (...args: Parameters<typeof workItemSignalLabel>) =>
-      mFallback(workItemSignalLabel(...args));
+      mSource(workItemSignalLabel(...args));
     expect(workItemSignal(cancelled, [], idle)).toBe("stopped");
     expect(label("stopped", cancelled)).toBe("Delivery cancelled");
     expect(workItemSignalCancelled("stopped", cancelled)).toBe(true);
@@ -1172,7 +1172,7 @@ describe("a Work row's one badge", () => {
 
   it("reads a merged delivery's held result as Merged, a thread's finished result as before", () => {
     const label = (...args: Parameters<typeof workItemSignalLabel>) =>
-      mFallback(workItemSignalLabel(...args));
+      mSource(workItemSignalLabel(...args));
     expect(label("finished", { held: { ended: "delivery", outcome: "finished", at } })).toBe(
       "Merged",
     );
@@ -1184,11 +1184,11 @@ describe("a Work row's one badge", () => {
 
   it("names a cancelled delivery apart from the item status Cancelled", () => {
     const label = (...args: Parameters<typeof workItemSignalLabel>) =>
-      mFallback(workItemSignalLabel(...args));
+      mSource(workItemSignalLabel(...args));
     expect(label("stopped", { held: { ended: "delivery", outcome: "stopped", at } })).toBe(
       "Delivery cancelled",
     );
-    expect(mFallback(WORK_STATUS_LABELS.cancelled)).toBe("Cancelled");
+    expect(mSource(WORK_STATUS_LABELS.cancelled)).toBe("Cancelled");
   });
 });
 

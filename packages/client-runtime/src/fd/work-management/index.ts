@@ -28,7 +28,6 @@ export {
 } from "./priority.ts";
 export {
   WORK_STATUS_FAMILIES,
-  WORK_STATUS_FAMILY_MARKS,
   workColumnStatus,
   workItemStatus,
   workStatusMark,
@@ -144,7 +143,6 @@ export {
   workSourceListFilters,
   WORK_CLOSE_ON_MERGE_LABEL,
   WORK_DISMISS_LABEL,
-  WORK_ITEM_SIGNAL_LABELS,
   WORK_JIRA_MOVE_LABELS,
   workCloseOnMerge,
   workCloseOnMergeSave,

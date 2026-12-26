@@ -108,7 +108,11 @@ function AgentReviewForm({
   const { target } = useSettingsScope();
   const settings = useScopedSettings();
   const entries = useScopedProviderEntries();
-  const modelDisabledReason = useScopedModelDisabledReason(settings, entries);
+  const modelDisabledReason = useScopedModelDisabledReason(
+    "defaultModelSelection",
+    settings,
+    entries,
+  );
 
   const row = {
     serverScoped: true,

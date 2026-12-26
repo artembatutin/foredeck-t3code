@@ -3,6 +3,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as FileSystem from "effect/FileSystem";
 
+import { trimAsciiWhitespace } from "@t3tools/contracts/baseSchemas";
 import {
   GitManagerError,
   GitCommandError,
@@ -19,7 +20,6 @@ import {
   type GitPreparePullRequestThreadResult,
   type GitPullRequestRefInput,
   type VcsPullResult,
-  type VcsRemoveWorktreeInput,
   type GitResolvePullRequestResult,
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
@@ -27,13 +27,18 @@ import {
   type VcsStatusLocalResult,
   type VcsStatusRemoteResult,
   type VcsStatusResult,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/git";
+import type { VcsError } from "@t3tools/contracts/vcs";
 
-import { trimAsciiWhitespace } from "@t3tools/contracts";
 import * as GitManager from "./GitManager.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as VcsDriverRegistry from "../vcs/VcsDriverRegistry.ts";
-import { withWorkspaceLease } from "../workspace/workspaceLease.ts";
+import { withGitActionLease, withGitCheckoutLease } from "../workspace/workspaceLease.ts";
+
+export interface GitWorkflowCheckoutOptions {
+  /** Runs inside the checkout lease before changing HEAD. */
+  readonly beforeCheckout?: Effect.Effect<void, GitCommandError>;
+}
 
 export class GitWorkflowService extends Context.Service<
   GitWorkflowService,
@@ -78,6 +83,13 @@ export class GitWorkflowService extends Context.Service<
     /** The checkout's own HEAD file, inside a linked worktree's admin directory when there is one. */
     readonly headPath: (cwd: string) => Effect.Effect<string | null, never>;
     readonly pullCurrentBranch: (cwd: string) => Effect.Effect<VcsPullResult, GitCommandError>;
+    readonly autoPullDefaultBranch: (
+      cwd: string,
+      expectedBranch: string,
+    ) => Effect.Effect<
+      VcsPullResult | "checkout-changed" | "not-on-default-branch" | "working-tree-changes",
+      GitCommandError
+    >;
     readonly runStackedAction: (
       input: GitRunStackedActionInput,
       options?: GitManager.GitRunStackedActionOptions,
@@ -87,6 +99,7 @@ export class GitWorkflowService extends Context.Service<
     ) => Effect.Effect<GitResolvePullRequestResult, GitManagerServiceError>;
     readonly preparePullRequestThread: (
       input: GitPreparePullRequestThreadInput,
+      options?: GitWorkflowCheckoutOptions,
     ) => Effect.Effect<GitPreparePullRequestThreadResult, GitManagerServiceError>;
     readonly listRefs: (
       input: VcsListRefsInput,
@@ -95,6 +108,7 @@ export class GitWorkflowService extends Context.Service<
       input: VcsCreateWorktreeInput,
       options?: GitVcsDriver.CreateWorktreeOptions,
     ) => Effect.Effect<VcsCreateWorktreeResult, GitCommandError>;
+    readonly prepareWorktreeCheckout: GitVcsDriver.GitVcsDriver["Service"]["prepareWorktreeCheckout"];
     readonly updateWorktreeSubmodules: (input: {
       readonly cwd: string;
       readonly worktreePath: string;
@@ -140,20 +154,18 @@ export class GitWorkflowService extends Context.Service<
       cwd: string,
       remoteName: string,
     ) => Effect.Effect<string | null, GitCommandError>;
-    readonly removeWorktree: (
-      input: VcsRemoveWorktreeInput,
-    ) => Effect.Effect<void, GitCommandError>;
-    readonly pruneWorktrees: (input: {
-      readonly cwd: string;
-    }) => Effect.Effect<void, GitCommandError>;
+    readonly removeWorktree: GitVcsDriver.GitVcsDriver["Service"]["removeWorktree"];
+    readonly pruneWorktrees: GitVcsDriver.GitVcsDriver["Service"]["pruneWorktrees"];
     readonly deleteLocalBranch: (
       input: GitVcsDriver.GitDeleteLocalBranchInput,
     ) => Effect.Effect<void, GitCommandError>;
     readonly createRef: (
       input: VcsCreateRefInput,
+      options?: GitWorkflowCheckoutOptions,
     ) => Effect.Effect<VcsCreateRefResult, GitCommandError>;
     readonly switchRef: (
       input: VcsSwitchRefInput,
+      options?: GitWorkflowCheckoutOptions,
     ) => Effect.Effect<VcsSwitchRefResult, GitCommandError>;
     readonly renameBranch: (input: {
       readonly exactName?: boolean;
@@ -200,19 +212,38 @@ function nonRepositoryListRefs(): VcsListRefsResult {
   };
 }
 
-/** @public */
-export const make = Effect.gen(function* () {
+const detectionDetail = (cause: VcsError, fallback: string) =>
+  cause._tag === "VcsRepositoryDetectionError" ? cause.detail : fallback;
+
+type GitWorkflowManager = Pick<
+  GitManager.GitManager["Service"],
+  | "withCheckoutMutation"
+  | "status"
+  | "localStatus"
+  | "remoteStatus"
+  | "invalidateLocalStatus"
+  | "invalidateRemoteStatus"
+  | "invalidateStatus"
+  | "resolvePullRequest"
+  | "preparePullRequestThread"
+  | "runStackedAction"
+  | "createWorktree"
+  | "prepareWorktreeCheckout"
+  | "updateWorktreeSubmodules"
+>;
+
+const makeWithGitManager = Effect.fn("GitWorkflowService.makeWithGitManager")(function* (
+  gitManager: GitWorkflowManager,
+) {
   const registry = yield* VcsDriverRegistry.VcsDriverRegistry;
   const git = yield* GitVcsDriver.GitVcsDriver;
-  const gitManager = yield* GitManager.GitManager;
   const fileSystem = yield* FileSystem.FileSystem;
 
   // Nested projects and path aliases must share the checkout's branch-mutation lease.
+  const checkoutRoot = (rootPath: string) =>
+    fileSystem.realPath(rootPath).pipe(Effect.orElseSucceed(() => rootPath));
   const withCheckoutLease = <A, E, R>(rootPath: string, effect: Effect.Effect<A, E, R>) =>
-    fileSystem.realPath(rootPath).pipe(
-      Effect.orElseSucceed(() => rootPath),
-      Effect.flatMap((cwd) => withWorkspaceLease(cwd, effect)),
-    );
+    checkoutRoot(rootPath).pipe(Effect.flatMap((cwd) => withGitCheckoutLease(cwd, effect)));
 
   const ensureGit = Effect.fn("GitWorkflowService.ensureGit")(function* (
     operation: string,
@@ -224,7 +255,10 @@ export const make = Effect.gen(function* () {
           new GitManagerError({
             operation,
             cwd,
-            detail: "Failed to resolve the VCS driver for this Git workflow.",
+            detail: detectionDetail(
+              cause,
+              "Failed to resolve the VCS driver for this Git workflow.",
+            ),
             cause,
           }),
       ),
@@ -243,13 +277,21 @@ export const make = Effect.gen(function* () {
             operation,
             command: "vcs-route",
             cwd,
-            detail: "Failed to resolve the VCS driver for this Git command.",
+            detail: detectionDetail(
+              cause,
+              "Failed to resolve the VCS driver for this Git command.",
+            ),
             cause,
           }),
       ),
     );
     return handle;
   });
+
+  const withPullCheckoutLease = <A, E>(operation: string, cwd: string, pull: Effect.Effect<A, E>) =>
+    ensureGitCommand(operation, cwd).pipe(
+      Effect.flatMap(({ repository }) => withCheckoutLease(repository.rootPath, pull)),
+    );
 
   const detectGitRepositoryForStatus = Effect.fn("GitWorkflowService.detectGitRepositoryForStatus")(
     function* (operation: string, cwd: string) {
@@ -431,21 +473,49 @@ export const make = Effect.gen(function* () {
         );
     }),
     pullCurrentBranch: Effect.fn("GitWorkflowService.pullCurrentBranch")(function (cwd) {
-      return ensureGitCommand("GitWorkflowService.pullCurrentBranch", cwd).pipe(
-        Effect.andThen(
-          gitManager.withCheckoutMutation(
-            { cwd, operation: "pullCurrentBranch", changesBranch: true },
-            git.pullCurrentBranch(cwd),
-          ),
+      return withPullCheckoutLease(
+        "GitWorkflowService.pullCurrentBranch",
+        cwd,
+        gitManager.withCheckoutMutation(
+          { cwd, operation: "pullCurrentBranch", changesBranch: true },
+          git.pullCurrentBranch(cwd),
         ),
       );
     }),
+    autoPullDefaultBranch: Effect.fn("GitWorkflowService.autoPullDefaultBranch")(
+      function (cwd, expectedBranch) {
+        return withPullCheckoutLease(
+          "GitWorkflowService.autoPullDefaultBranch",
+          cwd,
+          Effect.gen(function* () {
+            const local = yield* git.statusDetailsLocal(cwd, {
+              includeNumstat: false,
+              fullStatCheck: true,
+            });
+            if (
+              !local.isRepo ||
+              local.branch !== expectedBranch ||
+              !local.hasUpstream ||
+              local.aheadCount > 0 ||
+              local.behindCount <= 0
+            )
+              return "checkout-changed" as const;
+            if (!local.isDefaultBranch) return "not-on-default-branch" as const;
+            if (local.hasWorkingTreeChanges) return "working-tree-changes" as const;
+            return yield* gitManager.withCheckoutMutation(
+              { cwd, operation: "automaticPull", changesBranch: true },
+              git.pullCurrentBranch(cwd),
+            );
+          }),
+        );
+      },
+    ),
     runStackedAction: Effect.fn("GitWorkflowService.runStackedAction")(function (input, options) {
       return ensureGit("GitWorkflowService.runStackedAction", input.cwd).pipe(
-        Effect.flatMap((handle) =>
-          withCheckoutLease(
-            handle.repository.rootPath,
-            gitManager.runStackedAction(input, options),
+        Effect.flatMap((handle) => checkoutRoot(handle.repository.rootPath)),
+        Effect.flatMap((cwd) =>
+          withGitActionLease(cwd, (withLocalChanges) =>
+            gitManager.runStackedAction(input, { ...options, withLocalChanges }),
           ),
         ),
       );
@@ -455,13 +525,15 @@ export const make = Effect.gen(function* () {
       gitManager.resolvePullRequest,
     ),
     preparePullRequestThread: Effect.fn("GitWorkflowService.preparePullRequestThread")(
-      function (input) {
+      function (input, options) {
         return ensureGit("GitWorkflowService.preparePullRequestThread", input.cwd).pipe(
           Effect.flatMap((handle) =>
             input.mode === "local"
               ? withCheckoutLease(
                   handle.repository.rootPath,
-                  gitManager.preparePullRequestThread(input),
+                  (options?.beforeCheckout ?? Effect.void).pipe(
+                    Effect.andThen(gitManager.preparePullRequestThread(input)),
+                  ),
                 )
               : gitManager.preparePullRequestThread(input),
           ),
@@ -480,6 +552,7 @@ export const make = Effect.gen(function* () {
         Effect.andThen(gitManager.createWorktree(input, options)),
       );
     }),
+    prepareWorktreeCheckout: gitManager.prepareWorktreeCheckout,
     updateWorktreeSubmodules: Effect.fn("GitWorkflowService.updateWorktreeSubmodules")(
       function (input) {
         return ensureGitCommand("GitWorkflowService.updateWorktreeSubmodules", input.cwd).pipe(
@@ -581,26 +654,30 @@ export const make = Effect.gen(function* () {
         ),
       );
     }),
-    createRef: Effect.fn("GitWorkflowService.createRef")(function (input) {
+    createRef: Effect.fn("GitWorkflowService.createRef")(function (input, options) {
       return ensureGitCommand("GitWorkflowService.createRef", input.cwd).pipe(
         Effect.flatMap((handle) => {
           // The lease is taken before the checkout mutation, as runStackedAction takes them.
           const create = gitManager.withCheckoutMutation(
             { cwd: input.cwd, operation: "createRef", changesBranch: input.switchRef === true },
-            git.createRef(input),
+            input.switchRef
+              ? (options?.beforeCheckout ?? Effect.void).pipe(Effect.andThen(git.createRef(input)))
+              : git.createRef(input),
           );
           return input.switchRef ? withCheckoutLease(handle.repository.rootPath, create) : create;
         }),
       );
     }),
-    switchRef: Effect.fn("GitWorkflowService.switchRef")(function (input) {
+    switchRef: Effect.fn("GitWorkflowService.switchRef")(function (input, options) {
       return ensureGitCommand("GitWorkflowService.switchRef", input.cwd).pipe(
         Effect.flatMap((handle) =>
           withCheckoutLease(
             handle.repository.rootPath,
             gitManager.withCheckoutMutation(
               { cwd: input.cwd, operation: "switchRef", changesBranch: true },
-              Effect.scoped(git.switchRef(input)),
+              (options?.beforeCheckout ?? Effect.void).pipe(
+                Effect.andThen(Effect.scoped(git.switchRef(input))),
+              ),
             ),
           ),
         ),
@@ -619,4 +696,37 @@ export const make = Effect.gen(function* () {
   });
 });
 
+/** @public */
+export const make = Effect.gen(function* () {
+  const gitManager = yield* GitManager.GitManager;
+  return yield* makeWithGitManager(gitManager);
+});
+
 export const layer = Layer.effect(GitWorkflowService, make);
+
+/**
+ * Git-only workflow layer backed directly by `GitVcsDriver` without requiring `GitManager`
+ * (pull-request / stacked-action operations fail if called).
+ */
+export const layerGitOnly = Layer.effect(
+  GitWorkflowService,
+  Effect.gen(function* () {
+    const git = yield* GitVcsDriver.GitVcsDriver;
+    const unsupported = (op: string) => Effect.die(`GitWorkflowService.layerGitOnly: ${op}`);
+    return yield* makeWithGitManager({
+      withCheckoutMutation: (_input, effect) => effect,
+      status: () => unsupported("status"),
+      localStatus: () => unsupported("localStatus"),
+      remoteStatus: () => unsupported("remoteStatus"),
+      invalidateLocalStatus: () => Effect.void,
+      invalidateRemoteStatus: () => Effect.void,
+      invalidateStatus: () => Effect.void,
+      resolvePullRequest: () => unsupported("resolvePullRequest"),
+      preparePullRequestThread: () => unsupported("preparePullRequestThread"),
+      runStackedAction: () => unsupported("runStackedAction"),
+      createWorktree: (input, options) => git.createWorktree(input, options),
+      prepareWorktreeCheckout: git.prepareWorktreeCheckout,
+      updateWorktreeSubmodules: (input) => git.updateWorktreeSubmodules(input.worktreePath),
+    });
+  }),
+);

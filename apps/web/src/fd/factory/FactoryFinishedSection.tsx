@@ -4,7 +4,7 @@ import {
   type FactoryFinishedOutcome,
   type FactoryFinishedRow,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { T } from "gt-react";
 import { CircleSlashIcon, HandIcon } from "lucide-react";
 

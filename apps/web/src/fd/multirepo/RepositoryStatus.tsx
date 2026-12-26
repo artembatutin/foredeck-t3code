@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type EnvironmentId } from "@t3tools/contracts";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { T, useGT, plural, part } from "gt-react";
 import { vcsEnvironment } from "../../state/vcs";
 import { useEnvironmentQuery } from "../../state/query";

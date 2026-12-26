@@ -1,4 +1,4 @@
-import type { DesktopUpdateState } from "@t3tools/contracts";
+import type { DesktopUpdateState } from "@t3tools/contracts/ipc";
 import { FOREDECK_UPDATES_MESSAGE } from "@t3tools/shared/fd/updates";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";

@@ -1,4 +1,4 @@
-import { ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import { type WorkSource, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it } from "vite-plus/test";
 

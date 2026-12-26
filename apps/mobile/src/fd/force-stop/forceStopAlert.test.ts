@@ -1,13 +1,17 @@
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
-import { OrchestrationV2ForceStopThreadError, ThreadId } from "@t3tools/contracts";
-import { Cause } from "effect";
-import { AsyncResult } from "effect/reactivity";
-import { RpcClientError } from "effect/rpc";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestrationV2ForceStopThreadError } from "@t3tools/contracts/orchestrationV2";
+import * as Cause from "effect/Cause";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as RpcClientError from "effect/rpc/RpcClientError";
 import * as Socket from "effect/socket/Socket";
+import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
-import { forceStopAlert } from "./forceStopAlert";
+import { forceStopAlert as alertFor } from "./forceStopAlert";
+
+const forceStopAlert = (result: Parameters<typeof alertFor>[0]) => alertFor(result, mSource);
 
 const SRC = NodePath.resolve(import.meta.dirname, "../..");
 const success = (
@@ -72,7 +76,7 @@ describe("forceStopAlert", () => {
     "%s alerts through forceStopAlert",
     (file) => {
       const source = NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
-      expect(source.includes("forceStopAlert(result)")).toBe(true);
+      expect(source.includes("forceStopAlert(result, ")).toBe(true);
     },
   );
 });

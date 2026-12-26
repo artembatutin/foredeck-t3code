@@ -1,11 +1,7 @@
 import { assert, describe, it, vi } from "@effect/vitest";
-import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
-  ProviderInstanceId,
-  type RunId,
-  type RuntimeRequestId,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { type RunId, type RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { workItemScopeChanged } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

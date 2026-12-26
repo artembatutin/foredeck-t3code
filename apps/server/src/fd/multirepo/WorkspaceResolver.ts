@@ -1,10 +1,6 @@
-import {
-  RepositoryTargetError,
-  type RepositoryTarget,
-  type ThreadWorkspaceBinding,
-  type ThreadId,
-  ThreadId as ThreadIdSchema,
-} from "@t3tools/contracts";
+import { type ThreadId, ThreadId as ThreadIdSchema } from "@t3tools/contracts/baseSchemas";
+import { RepositoryTargetError, type RepositoryTarget } from "@t3tools/contracts/fd/multirepo";
+import { type ThreadWorkspaceBinding } from "@t3tools/contracts/project";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";

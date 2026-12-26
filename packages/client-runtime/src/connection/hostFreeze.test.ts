@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - one case reads hostFreeze.ts from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- one case reads hostFreeze.ts from disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

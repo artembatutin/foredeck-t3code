@@ -5,7 +5,9 @@ import { act, render } from "../../../test/render";
 import { AppAtomRegistryProvider, appAtomRegistry } from "../../rpc/atomRegistry";
 import { openCommandPalette } from "../../commandPaletteBus";
 import { useCommandPaletteStore } from "../../commandPaletteStore";
-import { CommandPalette } from "../../components/CommandPalette";
+// The host loads the dialog on its first open; the Work mocks fill in as it loads.
+import "../../components/CommandPalette";
+import { CommandPalette } from "../../components/CommandPaletteHost";
 
 const work = vi.hoisted(() => ({
   messageQuery: "",

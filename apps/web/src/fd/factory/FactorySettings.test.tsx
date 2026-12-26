@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId, type ServerProvider } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import * as Schema from "effect/Schema";
@@ -19,7 +20,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     useLocale: () => "en",
     T: passthrough,
     Var: passthrough,
@@ -105,6 +106,7 @@ vi.mock("../../state/query", () => ({
 }));
 vi.mock("../../state/server", () => ({
   providersIgnoringCheckedAtAtom: () => "providers",
+  providersByEnvironmentIgnoringCheckedAtAtom: "providersByEnvironment",
   serverEnvironment: { scheduledTasksLive: () => "scheduledTasks" },
 }));
 vi.mock("../../state/use-atom-command", () => ({

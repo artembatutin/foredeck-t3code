@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - The state copy is read with the built-in SQLite driver; the script has no server runtime.
 import * as NodeSqlite from "node:sqlite";
 
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";

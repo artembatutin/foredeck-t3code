@@ -1,4 +1,4 @@
-import { mFallback, msg, type M } from "gt-i18n";
+import { mSource, msg, type M } from "gt-i18n";
 
 /** The settings sections Work and Factory link into, each named on its link. */
 export type WorkSettingsLinkSection = "project" | "work-sources" | "factory" | "factory-verify";
@@ -12,5 +12,5 @@ export const WORK_SETTINGS_LINK_TEXT = {
 } satisfies Record<WorkSettingsLinkSection, string>;
 
 /** The label of a link into settings: "Open <section> settings" for the section it lands on. */
-export const workSettingsLinkLabel = (section: WorkSettingsLinkSection, resolve: M = mFallback) =>
+export const workSettingsLinkLabel = (section: WorkSettingsLinkSection, resolve: M = mSource) =>
   resolve(WORK_SETTINGS_LINK_TEXT[section]);

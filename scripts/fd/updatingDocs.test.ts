@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Reads the checked-in user docs directly.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads the checked-in user docs directly.
 import { describe, expect, it } from "@effect/vitest";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";

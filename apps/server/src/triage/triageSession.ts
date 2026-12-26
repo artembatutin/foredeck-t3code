@@ -1,7 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as NodeOS from "node:os";
 
-import { TRIAGE_PROMPT_FILE_NAME } from "@t3tools/contracts";
+import { TRIAGE_PROMPT_FILE_NAME } from "@t3tools/contracts/server";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -78,7 +77,7 @@ export const writeTriageSession = Effect.fn("triage.writeTriageSession")(functio
         dbPath: paths.dbPath,
         settingsPath: paths.settingsPath,
         logsDir: paths.logsDir,
-        serviceLogPath: path.join(paths.logsDir, BootService.BOOT_SERVICE_LOG_FILE),
+        serviceLogPath: yield* BootService.installedBootServiceLogPath(paths.logsDir),
         desktopBackendLogGlob: path.join(paths.logsDir, "server-child*.log*"),
         serverTracePath: paths.serverTracePath,
         providerEventLogPath: paths.providerEventLogPath,

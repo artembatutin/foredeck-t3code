@@ -1,4 +1,4 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDeliveryId, FactoryTaskId } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

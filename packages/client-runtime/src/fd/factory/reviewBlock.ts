@@ -1,5 +1,6 @@
 import { FactoryIntegrateReview, type FactoryReview } from "@t3tools/contracts/fd/factory";
-import { Option, Schema } from "effect";
+import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 
 // The integrate shape only widens the acceptance limit, so it decodes both kinds of review.
 const decodeReview = Schema.decodeUnknownOption(FactoryIntegrateReview, {

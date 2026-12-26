@@ -1,11 +1,12 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_AUTOPILOT_LABEL,
   FACTORY_NEEDS_OWNER_LABEL,
   FactoryProjectSettings,
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import { Cause, Schema } from "effect";
+import * as Cause from "effect/Cause";
+import * as Schema from "effect/Schema";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -14,7 +15,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   return {
     ...gt,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     useGT: () => (strings: TemplateStringsArray) => strings.join(""),
   };
 });

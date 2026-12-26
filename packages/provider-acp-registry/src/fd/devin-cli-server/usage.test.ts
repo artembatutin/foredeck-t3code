@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import type { AcpAdapterV2ExtensionContext } from "@t3tools/provider-acp/server/adapter";
+import type { AcpAdapterExtensionContext } from "@t3tools/provider-acp/server/adapter";
 import * as Effect from "effect/Effect";
 import type * as Schema from "effect/Schema";
 import { makeDevinUsage, normalizeDevinUsage, reportedCreditCost } from "./usage.ts";
@@ -85,7 +85,7 @@ describe("native usage units", () => {
               }),
           },
           reportUsage: (notice: unknown) => Effect.sync(() => void reported.push(notice)),
-        } as unknown as AcpAdapterV2ExtensionContext);
+        } as unknown as AcpAdapterExtensionContext);
         yield* stopped!({
           sessionId: "s",
           stats: {

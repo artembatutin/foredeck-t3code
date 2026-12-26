@@ -1,4 +1,5 @@
-import { ThreadId, type WorktreeSetupSnapshot } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import { assert, describe, it } from "@effect/vitest";
 
 import {

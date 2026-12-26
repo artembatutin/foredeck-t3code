@@ -19,7 +19,7 @@ function openFooter() {
   vi.mocked(useWorkSupported).mockReturnValue(true);
   return render(
     <SidebarProvider>
-      <SidebarChromeFooter />
+      <SidebarChromeFooter isElectron={false} />
     </SidebarProvider>,
     { router: THREAD_PATH },
   );

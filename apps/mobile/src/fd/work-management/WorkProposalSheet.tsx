@@ -27,7 +27,7 @@ import {
 } from "@t3tools/client-runtime/fd/work-management";
 import { isAtomCommandInterrupted } from "@t3tools/client-runtime/state/runtime";
 import { threadRuntimeIsActive } from "@t3tools/client-runtime/state/shell";
-import { type EnvironmentId, MessageId, type ThreadId } from "@t3tools/contracts";
+import { type EnvironmentId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   WorkItemRef,
   WorkProposal,

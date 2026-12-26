@@ -1,8 +1,8 @@
 import type { FactoryFleetRow } from "@t3tools/client-runtime/fd/factory";
-import { type EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { type EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { AnyRouter } from "@tanstack/react-router";
-import type { AtomRegistry } from "effect/reactivity";
+import type * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { threadNotificationTag } from "../../threadNotifications";
 import { factoryFleetRowTarget } from "./fleetView";

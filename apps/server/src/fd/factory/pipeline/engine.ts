@@ -1,4 +1,4 @@
-import type { RunId, ThreadId } from "@t3tools/contracts";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryStageName } from "@t3tools/contracts/fd/factory";
 
 import { standardStages } from "./definitions.ts";

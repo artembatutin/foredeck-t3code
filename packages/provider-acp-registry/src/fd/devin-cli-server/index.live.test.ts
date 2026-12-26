@@ -2,7 +2,8 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 /** DEVIN_CLI_LIVE=1 vp test run <this file>. Uses native sign-in, creates empty sessions, sends no prompt. */
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { ProviderInstanceId, ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -25,7 +26,7 @@ const layerInfrastructure = Layer.mergeAll(
   NodeServices.layer,
   NodeCrypto.layer,
   AcpRegistryRuntimeCoordinator.layer,
-  IdAllocator.layer,
+  IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
   McpProviderSessions.layer,
   TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
   Layer.succeed(
@@ -89,7 +90,7 @@ it.live.skipIf(process.env.DEVIN_CLI_LIVE !== "1")(
       const model = initial.models.find((candidate) => candidate.slug !== "default");
       if (!model) return yield* Effect.die("Native model catalog missing");
       const modelSelection = { instanceId, model: model.slug };
-      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "approval-required",
         interactionMode: "default",
         cwd,

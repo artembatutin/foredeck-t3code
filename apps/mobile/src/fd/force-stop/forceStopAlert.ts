@@ -5,10 +5,10 @@ import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
-import type { OrchestrationV2ForceStopThreadResult } from "@t3tools/contracts";
+import type { OrchestrationV2ForceStopThreadResult } from "@t3tools/contracts/orchestrationV2";
 import { msg, part, plural } from "gt-react-native";
 
-import { m } from "../../i18n/messages";
+import type { M } from "gt-react-native";
 import { ENVIRONMENT_REQUEST_INTERRUPTED } from "../../state/query";
 
 export interface ForceStopAlert {
@@ -19,6 +19,7 @@ export interface ForceStopAlert {
 /** What a Force stop tells the user, on the thread screen and the machine warning alike. */
 export function forceStopAlert(
   result: AtomCommandResult<OrchestrationV2ForceStopThreadResult, unknown>,
+  m: M,
 ): ForceStopAlert | null {
   if (result._tag === "Failure") {
     if (isAtomCommandInterrupted(result)) return null;

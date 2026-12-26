@@ -2,7 +2,7 @@ import {
   ServerNpmReleaseError,
   type ServerNpmRelease,
   type ServerNpmReleaseInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
 import { FOREDECK_UPDATES_MESSAGE } from "@t3tools/shared/fd/updates";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

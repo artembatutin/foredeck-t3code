@@ -3,7 +3,7 @@ import {
   nativePullRequestDestination,
   pullRequestCandidateForReferenceLink,
 } from "../lib/pullRequestNavigation";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useProjects, useThreadShell } from "../state/entities";
 import { tryOpenWebLink } from "../lib/openExternalUrl";
 import { appAtomRegistry } from "../state/atom-registry";

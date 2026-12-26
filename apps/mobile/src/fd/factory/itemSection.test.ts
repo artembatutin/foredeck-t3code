@@ -4,7 +4,7 @@ import {
   type FactoryDeliveryView,
   type FactoryVerifyBlockCard,
 } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryDelivery,
   FactoryDelivery as FactoryDeliverySchema,
@@ -14,7 +14,7 @@ import {
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Schema from "effect/Schema";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { describe, expect, it } from "vite-plus/test";
 
 import {

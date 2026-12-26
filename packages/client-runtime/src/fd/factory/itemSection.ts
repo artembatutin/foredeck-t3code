@@ -1,9 +1,6 @@
-import type {
-  EnvironmentId,
-  ProjectId,
-  PullRequestRef,
-  ThreadPullRequestLink,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
+import type { ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryDelivery,
@@ -14,7 +11,7 @@ import {
   workItemHeld,
   type WorkItemSummary,
 } from "@t3tools/contracts/fd/work-management";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -55,7 +52,7 @@ export const FACTORY_OUT_OF_QUEUE_TEXT = {
 };
 
 /** The toast a Queue answers with, beside its Undo. */
-export const factoryQueuedAgainText = (key: string, resolve: M = mFallback) =>
+export const factoryQueuedAgainText = (key: string, resolve: M = mSource) =>
   resolve(
     msg({
       context: "a Work item key, then that it is back in Factory's queue",
@@ -120,7 +117,7 @@ export function factoryItemSection(
     /** The project's `repositoryMergeOrder`; by path alone until its settings load. */
     readonly repositoryMergeOrder?: ReadonlyArray<string> | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryItemSectionView | null {
   const deliveries = deliveriesWithStarted(input);
   if (!input.supported || deliveries === null) return null;

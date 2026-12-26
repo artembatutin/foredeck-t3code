@@ -30,7 +30,8 @@ import {
   factoryMainCheckCommand,
   isFactoryEffortOptionId,
 } from "@t3tools/contracts/fd/factory";
-import type { ModelSelection, ServerConfig } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import { workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { useNavigate } from "@tanstack/react-router";
 import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
@@ -61,7 +62,7 @@ import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { providersIgnoringCheckedAtAtom, serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { SettingHelp } from "../setting-help";
 import { SettingsModelPicker, useProjectDefaultModel } from "../settings-model-picker";
 import { FdFailure, FdInlineError, FdNotice, FdSectionLoading } from "../states";
@@ -266,7 +267,7 @@ function MainCheckStatus({
       >
         {factoryMainCheckText(
           last,
-          (at) => formatRelativeTimeLabel(at, undefined, messages),
+          (at) => formatRelativeTimeLabel(at, messages),
           held,
           messages,
           running,

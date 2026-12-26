@@ -13,7 +13,7 @@ import {
   type WorkRowMetaPart,
 } from "@t3tools/client-runtime/fd/work-management";
 import { factoryFleet } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, type WorkPriority, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
@@ -86,7 +86,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };
@@ -212,11 +212,10 @@ vi.mock("../../hooks/useLocalStorage", async (importOriginal) => ({
   subscribeLocalStorageKey: () => () => undefined,
 }));
 vi.mock("../../hooks/useLiveRefresh", () => ({ useLiveRefresh: () => undefined }));
-vi.mock("../../hooks/useNavigateBack", () => ({ useEscapeToGoBack: () => undefined }));
 vi.mock("../../state/entities", () => ({
   useAllEnvironmentShellsBootstrapped: () => true,
   useProjects: () => world.projects,
-  useThreadShells: () => world.shells,
+  useQuietThreadShells: () => world.shells,
   useQuietThreadShell: () => null,
 }));
 vi.mock("../../state/query", () => ({
@@ -440,6 +439,7 @@ beforeEach(() => {
   setItem.mockImplementation((key: string, value: string) => void stored.set(key, value));
   vi.stubGlobal("window", {
     addEventListener: () => undefined,
+    removeEventListener: () => undefined,
     setTimeout: globalThis.setTimeout.bind(globalThis),
     clearTimeout: globalThis.clearTimeout.bind(globalThis),
     localStorage: { getItem: (key: string) => stored.get(key) ?? null, setItem },

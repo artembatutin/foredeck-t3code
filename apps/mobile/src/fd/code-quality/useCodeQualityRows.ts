@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { useMemo } from "react";
 
 import type { NativeReviewDiffData } from "../../features/review/nativeReviewDiffAdapter";

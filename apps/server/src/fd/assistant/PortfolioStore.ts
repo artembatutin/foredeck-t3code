@@ -1,4 +1,5 @@
-import { AssistantBriefAuthorizer, IsoDateTime, ProjectId } from "@t3tools/contracts";
+import { IsoDateTime, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { AssistantBriefAuthorizer } from "@t3tools/contracts/fd/assistant";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";

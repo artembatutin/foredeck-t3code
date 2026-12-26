@@ -1,5 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
-import { ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import type {
   AgentReviewConcern,
   AgentReviewProposal,

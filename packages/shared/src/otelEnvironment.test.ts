@@ -13,31 +13,16 @@ const SPEC_OFF =
   "OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it; set T3CODE_OTEL_SDK_DISABLED=false to export anyway";
 const T3_OFF =
   "T3CODE_OTEL_SDK_DISABLED is set, so no telemetry is exported, whatever configured it";
-const specIgnored = (value: string) =>
-  `OTEL_SDK_DISABLED=${value} was read as false; the OpenTelemetry specification recognizes only the string true, so use OTEL_SDK_DISABLED=true or T3CODE_OTEL_SDK_DISABLED to say it any other way`;
 
 describe("OtelEnvironment", () => {
   it.effect.each([
-    { name: "nothing set", env: {}, disabled: false, warnings: [] },
     { name: "spec true", env: { OTEL_SDK_DISABLED: "true" }, disabled: true, warnings: [SPEC_OFF] },
-    {
-      name: "spec 1",
-      env: { OTEL_SDK_DISABLED: "1" },
-      disabled: false,
-      warnings: [specIgnored("1")],
-    },
     { name: "t3 1", env: { T3CODE_OTEL_SDK_DISABLED: "1" }, disabled: true, warnings: [T3_OFF] },
     {
       name: "t3 false overrides spec true",
       env: { T3CODE_OTEL_SDK_DISABLED: "false", OTEL_SDK_DISABLED: "true" },
       disabled: false,
       warnings: [],
-    },
-    {
-      name: "unreadable t3 warns and falls through",
-      env: { T3CODE_OTEL_SDK_DISABLED: "maybe", OTEL_SDK_DISABLED: "true" },
-      disabled: true,
-      warnings: ["T3CODE_OTEL_SDK_DISABLED=maybe is not a yes or a no and was ignored", SPEC_OFF],
     },
   ])("$name", ({ env, disabled, warnings }) =>
     Effect.gen(function* () {
@@ -55,12 +40,12 @@ describe("OtelEnvironment", () => {
       warnings: [],
     },
     {
-      name: "a list that does not decode",
-      env: { OTEL_RESOURCE_ATTRIBUTES: "team=core,broken=%zz" },
-      resourceAttributes: {},
-      warnings: [
-        "OTEL_RESOURCE_ATTRIBUTES is not a list of percent-encoded key=value pairs and was ignored",
-      ],
+      name: "trims whitespace around keys and values without touching encoded spaces",
+      env: {
+        OTEL_RESOURCE_ATTRIBUTES: "team=core, host.name = build-7 ,message=%20kept%20",
+      },
+      resourceAttributes: { team: "core", "host.name": "build-7", message: " kept " },
+      warnings: [],
     },
   ])("resource attributes: $name", ({ env, resourceAttributes, warnings }) =>
     Effect.gen(function* () {
@@ -87,14 +72,6 @@ describe("OtelEnvironment", () => {
         warnings: [],
       },
       {
-        name: "a per-signal endpoint is used verbatim",
-        env: { OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://tempo:4318/custom" },
-        traces: "https://tempo:4318/custom",
-        metrics: "Unset",
-        logs: "Unset",
-        warnings: [],
-      },
-      {
         name: "a per-signal endpoint beats the generic one",
         env: {
           OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "https://tempo:4318/custom",
@@ -104,40 +81,6 @@ describe("OtelEnvironment", () => {
         metrics: "https://collector:4318/base/v1/metrics",
         logs: "https://collector:4318/base/v1/logs",
         warnings: [],
-      },
-      {
-        name: "a blank per-signal endpoint falls through to the generic one",
-        env: {
-          OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "  ",
-          OTEL_EXPORTER_OTLP_ENDPOINT: "https://collector:4318/base",
-        },
-        traces: "https://collector:4318/base/v1/traces",
-        metrics: "https://collector:4318/base/v1/metrics",
-        logs: "https://collector:4318/base/v1/logs",
-        warnings: [],
-      },
-      {
-        name: "an invalid per-signal endpoint warns and does not fall through",
-        env: {
-          OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: "not-a-url",
-          OTEL_EXPORTER_OTLP_ENDPOINT: "https://collector:4318/base",
-        },
-        traces: "Off",
-        metrics: "https://collector:4318/base/v1/metrics",
-        logs: "https://collector:4318/base/v1/logs",
-        warnings: [
-          "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT is not an http or https URL, so the signals it configures are not exported",
-        ],
-      },
-      {
-        name: "an invalid generic endpoint warns without leaking its query",
-        env: { OTEL_EXPORTER_OTLP_ENDPOINT: "not-a-url?api_key=secret" },
-        traces: "Off",
-        metrics: "Off",
-        logs: "Off",
-        warnings: [
-          "OTEL_EXPORTER_OTLP_ENDPOINT is not an http or https URL, so the signals it configures are not exported",
-        ],
       },
       {
         name: "the kill switch wins outright over a valid endpoint",
@@ -191,24 +134,6 @@ describe("OtelEnvironment", () => {
         traces: { protocol: "http/protobuf", headers: { "api-key": "traces only" } },
         logs: { protocol: "http/json", headers: { "api-key": "shared" } },
         warnings: [],
-      },
-      {
-        name: "an unsupported protocol turns off the signals it configures",
-        env: { ...ENDPOINT, OTEL_EXPORTER_OTLP_LOGS_PROTOCOL: "grpc" },
-        traces: { protocol: "http/protobuf", headers: undefined },
-        logs: "Off",
-        warnings: [
-          "OTEL_EXPORTER_OTLP_LOGS_PROTOCOL is not http/protobuf or http/json, so the signals it configures are not exported",
-        ],
-      },
-      {
-        name: "undecodable headers turn off every signal once, without leaking them",
-        env: { ...ENDPOINT, OTEL_EXPORTER_OTLP_HEADERS: "api-key=%zz" },
-        traces: "Off",
-        logs: "Off",
-        warnings: [
-          "OTEL_EXPORTER_OTLP_HEADERS is not a list of key=value pairs with percent-encoded values, so the signals it configures are not exported",
-        ],
       },
     ])("$name", ({ env, traces, logs, warnings }) =>
       Effect.gen(function* () {

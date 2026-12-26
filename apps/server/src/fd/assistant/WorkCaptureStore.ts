@@ -1,4 +1,4 @@
-import { IsoDateTime, ProjectId } from "@t3tools/contracts";
+import { IsoDateTime, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";

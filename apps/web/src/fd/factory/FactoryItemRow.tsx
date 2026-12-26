@@ -1,6 +1,6 @@
 import { workItemLinkTarget, workRowMeta } from "@t3tools/client-runtime/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { FACTORY_AUTOPILOT_LABEL } from "@t3tools/contracts/fd/factory";
 import {
   type WorkItemRef,

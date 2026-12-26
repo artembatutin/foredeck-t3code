@@ -1,4 +1,4 @@
-import { PositiveInt, type RunId, ThreadId } from "@t3tools/contracts";
+import { PositiveInt, type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   FactoryDeliveryId,
   FactoryIntegrateReview,

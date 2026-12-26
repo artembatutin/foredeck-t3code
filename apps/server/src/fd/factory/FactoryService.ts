@@ -1,17 +1,18 @@
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
 import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
   type MessageId,
-  type ModelSelection,
   ProjectId,
-  type RuntimeMode,
   type RuntimeRequestId,
   type RunId,
-  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
-  T3_PROJECT_FILE_NAME,
-  type TaskFolderError,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { T3_PROJECT_FILE_NAME } from "@t3tools/contracts/t3ProjectFile";
+import {
+  TASK_FOLDER_DEFAULT_REPOSITORIES_MAX,
+  type TaskFolderError,
+} from "@t3tools/contracts/workspaceFolders";
 import {
   factoryMainCheckCommand,
   FACTORY_REPLAN_NOTE_MAX_LENGTH,
@@ -580,6 +581,7 @@ export type FactoryStartError =
   | ThreadLaunch.ThreadLaunchBranchExistsError
   | ThreadLaunch.ThreadLaunchBranchConflictError
   | ThreadLaunch.ThreadLaunchNotRepositoryError
+  | ThreadLaunch.ThreadLaunchRepositoryUnusableError
   | TaskFolderError
   | FactoryBranchUnavailableError
   | FactoryRemoteMissingError

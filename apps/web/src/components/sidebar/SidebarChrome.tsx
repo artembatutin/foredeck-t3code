@@ -2,6 +2,7 @@ import {
   ArrowLeftIcon,
   ArrowRightIcon,
   ChartNoAxesColumnIcon,
+  GiftIcon,
   MessageSquareIcon,
   SettingsIcon,
 } from "lucide-react";
@@ -12,13 +13,16 @@ import { useLocation, useNavigate, useRouter } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
   navigateHistory,
   useCanNavigateHistory,
   type HistoryDirection,
 } from "../../navigationHistory";
+import { hasMcpFailuresAtom } from "../../state/presentation";
 import { primaryServerKeybindingsAtom } from "../../state/server";
+import { useWrappedUnopened } from "../../state/wrappedNotice";
 import { cn } from "../../lib/utils";
 import { usePullRequestsSupported } from "../../state/environments";
 import { FactorySidebarItem } from "~/fd/factory";
@@ -73,7 +77,7 @@ export const SidebarChromeHeader = memo(function SidebarChromeHeader({
       )}
     >
       {backdropVariant ? <SidebarStageBackdrop variant={backdropVariant} /> : null}
-      <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)+1px-env(safe-area-inset-left))] flex shrink-0 items-center md:hidden">
+      <div className="relative top-[calc(var(--workspace-controls-top)-env(safe-area-inset-top))] z-10 ml-[calc(var(--workspace-controls-left)-env(safe-area-inset-left))] flex shrink-0 items-center md:hidden">
         <SidebarTrigger
           variant={backdropVariant ? "media-navigation" : "ghost"}
           className="relative top-auto translate-y-0"
@@ -183,7 +187,8 @@ function SidebarUtilityItem({
   className?: string;
 }) {
   return (
-    <SidebarMenuItem className={cn("shrink-0", className)}>
+    // Shrinks only when the footer row runs out of room.
+    <SidebarMenuItem className={cn("min-w-0 *:max-w-full", className)}>
       <SharedTooltipTrigger
         render={
           <SidebarMenuButton aria-label={label} isActive={isActive} onClick={onClick} size="icon">
@@ -208,7 +213,10 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   const isOnPullRequests = useLocation({
     select: (location) => location.pathname === "/pull-requests",
   });
+  const hasMcpFailures = useAtomValue(hasMcpFailuresAtom);
+  const isWrappedUnopened = useWrappedUnopened();
   const pullRequestsSupported = usePullRequestsSupported();
+  const [hiddenEntries] = useHiddenNavigationEntries();
   const closeMobileSidebar = () => {
     if (isMobile) {
       setOpenMobile(false);
@@ -235,6 +243,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
     void navigate({ to: "/usage" });
   };
 
+  const handleWrappedClick = () => {
+    closeMobileSidebar();
+    void navigate({ to: "/wrapped" });
+  };
+
   const handleThreadsClick = () => {
     if (isOnThreads) return;
     closeMobileSidebar();
@@ -244,14 +257,14 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
   return (
     // fd: the same entries on every page, so each stays where it was when switching between them.
     // A plain list, without SidebarMenu's gap, so all six fit the narrowest sidebar.
-    <ul className="flex w-full min-w-0 items-center">
+    <ul className="flex w-full min-w-0 items-center @max-[14.5rem]:has-[[data-host-pressure]]:[&_[data-size=icon]]:max-w-6">
       <SidebarUtilityItem
         icon={<MessageSquareIcon />}
         label={gt`Threads`}
         isActive={isOnThreads}
         onClick={handleThreadsClick}
       />
-      {pullRequestsSupported ? (
+      {pullRequestsSupported && !hiddenEntries.includes("pullRequests") ? (
         <SidebarUtilityItem
           icon={<PullRequestGlyph.pullRequest />}
           label={gt`Pull requests`}
@@ -261,34 +274,68 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
       ) : null}
       <WorkSidebarItem />
       <FactorySidebarItem />
-      <SidebarUtilityItem
-        icon={<ChartNoAxesColumnIcon />}
-        label={gt`Usage`}
-        onClick={handleUsageClick}
-      />
+      {!hiddenEntries.includes("usage") ? (
+        <SidebarUtilityItem
+          icon={<ChartNoAxesColumnIcon />}
+          label={gt`Usage`}
+          onClick={handleUsageClick}
+        />
+      ) : null}
+      {/* fd: only until the year is opened; the command palette keeps the way back to it. */}
+      {isWrappedUnopened ? (
+        <SidebarUtilityItem
+          icon={
+            <>
+              <GiftIcon />
+              <span
+                aria-hidden
+                className="absolute right-1 top-1 size-2 rounded-full bg-primary ring-2 ring-sidebar"
+              />
+            </>
+          }
+          label={gt`Wrapped 2026`}
+          onClick={handleWrappedClick}
+        />
+      ) : null}
       <SidebarThreadUndoNotice />
+      <SidebarHostPressureWarning />
       <SidebarUtilityItem
-        icon={<SettingsIcon />}
+        icon={
+          <>
+            <SettingsIcon />
+            {hasMcpFailures ? (
+              <span
+                aria-hidden
+                className="absolute right-1 top-1 size-2 rounded-full bg-warning ring-2 ring-sidebar"
+              />
+            ) : null}
+          </>
+        }
         label={gt`Settings`}
         onClick={handleSettingsClick}
         // Pushes right on its own; after an item that holds the auto margin it sits beside it.
-        className="ml-auto [.ml-auto~&]:ml-0"
+        className="ms-auto [.ms-auto~&]:ms-0"
       />
     </ul>
   );
 });
 
-export const SidebarChromeFooter = memo(function SidebarChromeFooter() {
+export const SidebarChromeFooter = memo(function SidebarChromeFooter({
+  isElectron,
+}: {
+  isElectron: boolean;
+}) {
   return (
     <div className="border-t border-sidebar-border/60 pt-1">
-      <SidebarFooter>
+      <SidebarFooter className="@container">
         {/* Half the footer's gap: the icon buttons below already have space above their icons. */}
         <div className="-mb-1 flex flex-col gap-2 empty:hidden">
-          <SidebarHostPressureWarning />
           <SidebarProviderUpdatePill />
           <SidebarUpdateArchitectureWarning />
         </div>
-        <SidebarUtilityMenu />
+        <div className={cn(isElectron && "drag-region")}>
+          <SidebarUtilityMenu />
+        </div>
       </SidebarFooter>
     </div>
   );

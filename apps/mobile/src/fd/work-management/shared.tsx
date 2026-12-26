@@ -1,7 +1,7 @@
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { WorkStatus } from "@t3tools/contracts/fd/work-management";
 import { useNavigation } from "@react-navigation/native";
-import { msg, useGT, type Msg } from "gt-react-native";
+import { msg, useGT, type Msg, mSource as m } from "gt-react-native";
 import { Children, type ReactNode } from "react";
 import { Platform, Pressable, View } from "react-native";
 
@@ -14,7 +14,6 @@ import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { Menu } from "../../components/ui/Menu";
 import type { MenuProps } from "../../components/ui/Menu.types";
 import { SheetHeader } from "../../components/ui/SheetHeader";
-import { m } from "../../i18n/messages";
 
 export const STATUS_LABELS: Record<WorkStatus, string | Msg> = {
   todo: msg({ context: "work item status" })`To do`,

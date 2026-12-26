@@ -1,4 +1,4 @@
-import { ThreadId } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { WorkNativeStatus, WorkProposal } from "@t3tools/contracts/fd/work-management";
 import { expect, it } from "vite-plus/test";
 

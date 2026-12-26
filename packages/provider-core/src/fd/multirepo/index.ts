@@ -1,4 +1,4 @@
-import type { ProjectRepository } from "@t3tools/contracts";
+import type { ProjectRepository } from "@t3tools/contracts/project";
 
 /** Names and paths are quoted data; each checkout retains its own instructions. */
 export function repositoryContext(repositories: ReadonlyArray<ProjectRepository> | undefined) {

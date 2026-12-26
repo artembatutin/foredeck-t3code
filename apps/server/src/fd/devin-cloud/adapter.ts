@@ -1,12 +1,11 @@
 import {
-  ProviderDriverKind,
   type OrchestrationV2ConversationMessage,
   type OrchestrationV2ProviderCapabilities,
   type OrchestrationV2ProviderSession,
   type OrchestrationV2ProviderThread,
   type OrchestrationV2ProviderTurn,
-  type ProviderInstanceId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, type ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { DevinCloudSettings } from "@t3tools/provider-acp-registry/fd/devin-cloud";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -144,7 +143,7 @@ const limitReasons = new Set([
   "contract_expired",
 ]);
 interface ActiveTurn {
-  readonly input: ProviderAdapter.ProviderAdapterV2TurnInput;
+  readonly input: ProviderAdapter.ProviderAdapterTurnInput;
   providerTurn: OrchestrationV2ProviderTurn;
   nextOrdinal: number;
   readonly seen: Set<string>;
@@ -154,12 +153,12 @@ interface ActiveTurn {
   poll?: Fiber.Fiber<void>;
 }
 type RestoredHistoryEvent = Extract<
-  ProviderAdapter.ProviderAdapterV2Event,
+  ProviderAdapter.ProviderAdapterEvent,
   { readonly type: "message.updated" | "turn_item.updated" }
 >;
 
 /** A runtime owns polling only. Closing its scope leaves the resumable Cloud VM intact. */
-export const makeDevinCloudAdapterV2 = Effect.fn("makeDevinCloudAdapterV2")(function* (options: {
+export const makeDevinCloudAdapter = Effect.fn("makeDevinCloudAdapter")(function* (options: {
   readonly instanceId: ProviderInstanceId;
   readonly settings: DevinCloudSettings;
   readonly apiKey: string;
@@ -178,7 +177,7 @@ export const makeDevinCloudAdapterV2 = Effect.fn("makeDevinCloudAdapterV2")(func
       detail,
       ...(cause === undefined ? {} : { cause }),
     });
-  const validatePolicy = (policy: ProviderAdapter.ProviderAdapterV2RuntimePolicy) =>
+  const validatePolicy = (policy: ProviderAdapter.ProviderAdapterRuntimePolicy) =>
     policy.runtimeMode !== "full-access" || policy.interactionMode !== "default"
       ? Effect.fail(
           protocolError(
@@ -187,7 +186,7 @@ export const makeDevinCloudAdapterV2 = Effect.fn("makeDevinCloudAdapterV2")(func
         )
       : Effect.void;
 
-  return ProviderAdapter.ProviderAdapterV2.of({
+  return ProviderAdapter.ProviderAdapter.of({
     instanceId: options.instanceId,
     driver,
     getCapabilities: Effect.fn("DevinCloudAdapter.getCapabilities")(() =>
@@ -259,7 +258,7 @@ export const makeDevinCloudAdapterV2 = Effect.fn("makeDevinCloudAdapterV2")(func
         lastError: null,
       };
       const events = yield* Effect.acquireRelease(
-        Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>(),
+        Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>(),
         Queue.shutdown,
       );
       const commands = yield* Semaphore.make(1);
@@ -267,7 +266,7 @@ export const makeDevinCloudAdapterV2 = Effect.fn("makeDevinCloudAdapterV2")(func
       let restoredHistory: ReadonlyArray<RestoredHistoryEvent> = [];
       let active: ActiveTurn | undefined;
       const providerTurns: Array<OrchestrationV2ProviderTurn> = [];
-      const emit = (event: ProviderAdapter.ProviderAdapterV2Event) =>
+      const emit = (event: ProviderAdapter.ProviderAdapterEvent) =>
         Queue.offer(events, event).pipe(Effect.asVoid);
       const updateThread = Effect.fnUntraced(function* (
         patch: Partial<OrchestrationV2ProviderThread>,
@@ -494,7 +493,7 @@ export const makeDevinCloudAdapterV2 = Effect.fn("makeDevinCloudAdapterV2")(func
         },
       );
       const attach = Effect.fnUntraced(function* (
-        args: ProviderAdapter.ProviderAdapterV2EnsureThreadInput,
+        args: ProviderAdapter.ProviderAdapterEnsureThreadInput,
       ) {
         if (thread) {
           if (thread.appThreadId !== args.threadId)
@@ -860,7 +859,7 @@ export const makeDevinCloudAdapterV2 = Effect.fn("makeDevinCloudAdapterV2")(func
               providerThreadId: args.sourceProviderThread.id,
             }),
           ),
-      } satisfies ProviderAdapter.ProviderAdapterV2SessionRuntime;
+      } satisfies ProviderAdapter.ProviderAdapterSessionRuntime;
     }),
   });
 });

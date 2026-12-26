@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import { assert, it } from "@effect/vitest";
 import {
@@ -5,15 +6,17 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   RunId,
   RuntimeRequestId,
   ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
   type OrchestrationV2ThreadProjection,
   type OrchestrationV2Run,
-  type Project,
   type OrchestrationV2ServerCommand,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type Project } from "@t3tools/contracts/project";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as Effect from "effect/Effect";
 import * as DateTime from "effect/DateTime";
 import * as Layer from "effect/Layer";
@@ -26,7 +29,7 @@ import * as Git from "../../vcs/GitVcsDriver.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import { emptyProjection } from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
-import { v2PullRequestThread } from "../../orchestration-v2/testkit/pullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../../testkit/PullRequestFixtures.ts";
 import * as HandoffAdmission from "./HandoffAdmission.ts";
 import * as Assistant from "./ProjectAssistant.ts";
 import * as Looper from "./Looper.ts";

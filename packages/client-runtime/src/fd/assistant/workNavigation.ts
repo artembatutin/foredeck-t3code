@@ -9,14 +9,9 @@ import {
   type FactoryPendingActionsView,
 } from "@t3tools/client-runtime/fd/factory";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
-import {
-  type AssistantOverview,
-  type EnvironmentId,
-  FACTORY_BLOCKED_NOTE_STEP,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
-import { mFallback, msg, part, plural, type Msg } from "gt-i18n";
+import { type EnvironmentId, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type AssistantOverview, FACTORY_BLOCKED_NOTE_STEP } from "@t3tools/contracts/fd/assistant";
+import { mSource, msg, part, plural, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 type Assignment = AssistantOverview["assignments"][number];
@@ -75,7 +70,7 @@ const DELIVERING = new Set([
 export function ideaStage(
   idea: Idea,
   assignment: Assignment | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): IdeaStage {
   if (assignment !== undefined && DELIVERING.has(assignment.state)) {
     return {
@@ -239,7 +234,7 @@ const withoutStep = ({ step: _, ...next }: FactoryNextAction): FactoryNextAction
 export function factoryAssignmentRow(
   item: Assignment,
   environmentId: EnvironmentId,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryAssignmentRow | null {
   if (item.executor !== "factory") return null;
   const { factory, workItem } = item;
@@ -327,7 +322,7 @@ export function factoryAssignmentRow(
 export function ideaFacts(
   idea: Idea,
   assignment: Assignment | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<FactoryItemFact> | null {
   if (idea.capture === undefined) return null;
   const { factory } = assignment ?? {};
@@ -346,7 +341,7 @@ export function ideaFacts(
 }
 
 /** What an idea's row says of its Work capture, and where its item opens. */
-export function ideaCaptureRow(idea: Idea, environmentId: EnvironmentId, resolve: M = mFallback) {
+export function ideaCaptureRow(idea: Idea, environmentId: EnvironmentId, resolve: M = mSource) {
   const { capture } = idea;
   if (capture === undefined) return null;
   const { item, state } = capture;

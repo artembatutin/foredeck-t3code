@@ -1,8 +1,9 @@
 import { assert, it } from "@effect/vitest";
-import { ProviderDriverKind, ProviderInstanceId, type ServerProvider } from "@t3tools/contracts";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import { ProviderAdapterCapabilitiesError } from "@t3tools/provider-core/server/ProviderAdapter";
 import * as Effect from "effect/Effect";
-import { CodexProviderCapabilitiesV2 } from "../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import { withRepositoryCapability } from "./providerSnapshot.ts";
 
 const snapshot: ServerProvider = {
@@ -25,17 +26,17 @@ it.effect(
       const supported = yield* withRepositoryCapability(
         {
           orchestrationAdapter: {
-            getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+            getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
           },
         },
         snapshot,
       );
-      assert.deepEqual(supported.multiRepository, CodexProviderCapabilitiesV2.multiRepository);
+      assert.deepEqual(supported.multiRepository, CodexProviderCapabilities.multiRepository);
       const unsupported = yield* withRepositoryCapability(
         {
           orchestrationAdapter: {
             getCapabilities: () =>
-              Effect.succeed({ ...CodexProviderCapabilitiesV2, multiRepository: undefined }),
+              Effect.succeed({ ...CodexProviderCapabilities, multiRepository: undefined }),
           },
         },
         supported,

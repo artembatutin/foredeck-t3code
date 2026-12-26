@@ -1,12 +1,8 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  type ApplicationStoredEvent,
-  EventId,
-  type OrchestrationV2DomainEvent,
-  ProjectId,
-  RunId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { type ApplicationStoredEvent } from "@t3tools/contracts/applicationEvent";
+import { EventId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2DomainEvent } from "@t3tools/contracts/orchestrationV2";
 import {
   isWorkNativeStatus,
   workItemHeld,
@@ -173,6 +169,8 @@ const setup = Effect.gen(function* () {
   const continuing = new Set<RunId>();
   harness.projects.set(alpha, projectRow(alpha, "/projects/alpha"));
   const eventStore = Layer.mock(OrchestrationEventStore.OrchestrationEventStore)({
+    eventLogId: "test-log",
+    holdsCursor: () => true,
     latestApplicationSequence: Effect.succeed(0),
     streamProjectedApplicationEvents: (input) =>
       Stream.fromQueue(events).pipe(Stream.map((event) => input.project(event))),

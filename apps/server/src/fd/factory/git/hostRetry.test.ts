@@ -1,9 +1,9 @@
 import { assert, it } from "@effect/vitest";
+import { type GitManagerServiceError } from "@t3tools/contracts/git";
 import {
-  type GitManagerServiceError,
   SourceControlProviderError,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";

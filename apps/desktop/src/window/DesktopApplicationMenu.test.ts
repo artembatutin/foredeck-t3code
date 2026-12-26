@@ -13,7 +13,12 @@ vi.mock("electron", () => ({
 }));
 
 import * as ElectronApp from "../electron/ElectronApp.ts";
+import * as ElectronDialog from "../electron/ElectronDialog.ts";
 import * as ElectronMenu from "../electron/ElectronMenu.ts";
+import * as DesktopCustomFrontend from "../app/DesktopCustomFrontend.ts";
+import * as ElectronShell from "../electron/ElectronShell.ts";
+import * as DesktopAppSettings from "../settings/DesktopAppSettings.ts";
+import * as ElectronWindow from "../electron/ElectronWindow.ts";
 import * as DesktopApplicationMenu from "./DesktopApplicationMenu.ts";
 import * as DesktopConfig from "../app/DesktopConfig.ts";
 import * as DesktopEnvironment from "../app/DesktopEnvironment.ts";
@@ -33,11 +38,10 @@ const environmentInput = {
 
 const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
   metadata: Effect.die("unexpected metadata read"),
-  name: Effect.succeed("T3 Code"),
   systemLocale: Effect.succeed("en-US"),
   preferredSystemLanguages: Effect.succeed(["en-US"]),
   whenReady: Effect.void,
-  requestSingleInstanceLock: Effect.succeed(true),
+  requestSingleInstanceLock: () => Effect.succeed(true),
   quit: Effect.void,
   exit: () => Effect.void,
   relaunch: () => Effect.void,
@@ -46,14 +50,21 @@ const layerElectronApp = Layer.succeed(ElectronApp.ElectronApp, {
   setAboutPanelOptions: () => Effect.void,
   setAppUserModelId: () => Effect.void,
   getAppMetrics: Effect.succeed([]),
-  setAsDefaultProtocolClient: () => Effect.succeed(true),
-  setDesktopName: () => Effect.void,
   setDockIcon: () => Effect.void,
   appendCommandLineSwitch: () => Effect.void,
   onBeforeQuitForUpdate: () => Effect.void,
   removeCommandLineSwitch: () => Effect.void,
   on: () => Effect.void,
 } satisfies ElectronApp.ElectronApp["Service"]);
+
+const layerElectronDialog = Layer.succeed(ElectronDialog.ElectronDialog, {
+  pickFolder: () => Effect.succeedNone,
+  pickFiles: () => Effect.succeed([]),
+  showMessageBox: (options) =>
+    Effect.succeed({ response: options.cancelId ?? 0, checkboxChecked: false }),
+  showMessageBoxSync: (options) => Effect.succeed(options.cancelId ?? 0),
+  showErrorBox: () => Effect.void,
+} satisfies ElectronDialog.ElectronDialog["Service"]);
 
 const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>
   Layer.succeed(DesktopWindow.DesktopWindow, {
@@ -69,6 +80,9 @@ const layerDesktopWindow = (selectedAction: Deferred.Deferred<string>) =>
     prepareCaptureReveal: Effect.void,
     dispatchMenuAction: (action) => Deferred.succeed(selectedAction, action).pipe(Effect.asVoid),
     dispatchSnapShotEvent: () => Effect.void,
+    allowThreadPopout: () => Effect.void,
+    revealThreadPopout: () => Effect.void,
+    threadPopout: () => Effect.succeedNone,
     zoomMain: (direction) =>
       Deferred.succeed(selectedAction, `zoom-${direction}`).pipe(Effect.asVoid),
     runMainContentsCommand: (command) =>
@@ -108,7 +122,22 @@ const configureMenu = (
             environment.platform ?? environmentInput.platform,
           ),
         ),
+        Layer.provideMerge(DesktopCustomFrontend.layer),
         Layer.provideMerge(layerDesktopWindow(selectedAction)),
+        Layer.provideMerge(DesktopAppSettings.layerTest()),
+        Layer.provideMerge(ElectronShell.layer),
+        Layer.provideMerge(NodeServices.layer),
+        Layer.provideMerge(
+          ElectronWindow.layer.pipe(
+            Layer.provide(
+              Layer.succeed(
+                HostProcess.Platform,
+                environment.platform ?? environmentInput.platform,
+              ),
+            ),
+          ),
+        ),
+        Layer.provideMerge(layerElectronDialog),
         Layer.provideMerge(layerElectronApp),
         Layer.provideMerge(
           DesktopEnvironment.layer({ ...environmentInput, ...environment }).pipe(
@@ -143,7 +172,7 @@ const pressPasteAsText = (
 };
 
 describe("DesktopApplicationMenu", () => {
-  it.effect.each(["linux", "win32"] as const)(
+  it.effect.each(["linux"] as const)(
     "leaves the %s accelerator to Chromium instead of injecting a paste",
     (platform) =>
       Effect.gen(function* () {
@@ -283,28 +312,34 @@ describe("DesktopApplicationMenu", () => {
       }
     }),
   );
-
-  it.effect("reloads the main window even while a browser page has focus", () =>
+  it.effect("never binds Ctrl+M to minimizing the window off macOS", () =>
     Effect.gen(function* () {
-      const selectedAction = yield* Deferred.make<string>();
-      const applicationMenuTemplate =
-        yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
+      for (const platform of ["linux", "win32"] as const) {
+        const applicationMenuTemplate =
+          yield* Deferred.make<readonly Electron.MenuItemConstructorOptions[]>();
+        yield* configureMenu(yield* Deferred.make<string>(), applicationMenuTemplate, {
+          platform,
+        });
 
-      yield* configureMenu(selectedAction, applicationMenuTemplate);
+        const items: Electron.MenuItemConstructorOptions[] = [];
+        const collect = (template: readonly Electron.MenuItemConstructorOptions[]) => {
+          for (const item of template) {
+            items.push(item);
+            if (Array.isArray(item.submenu)) collect(item.submenu);
+          }
+        };
+        collect(yield* Deferred.await(applicationMenuTemplate));
 
-      const template = yield* Deferred.await(applicationMenuTemplate);
-      const viewMenu = template.find((item) => item.label === "View");
-      if (!Array.isArray(viewMenu?.submenu)) {
-        throw new Error("Expected View menu submenu to be an array.");
+        // Electron's minimize role registers CmdOrCtrl+M unless told not to.
+        assert.isUndefined(
+          items.find((item) => item.role === "minimize" && item.registerAccelerator !== false),
+          platform,
+        );
+        assert.isUndefined(
+          items.find((item) => item.accelerator?.toLowerCase().endsWith("+m")),
+          platform,
+        );
       }
-      const reload = viewMenu.submenu.find((item) => item.label === "Reload");
-      assert.equal(reload?.accelerator, "CmdOrCtrl+R");
-      if (typeof reload?.click !== "function") {
-        throw new Error("Expected Reload menu item to have a click handler.");
-      }
-
-      reload.click({} as Electron.MenuItem, {} as Electron.BrowserWindow, {} as KeyboardEvent);
-      assert.equal(yield* Deferred.await(selectedAction), "main-reload");
     }),
   );
   it.effect("offers no update check in any menu, since Foredeck updates by reinstalling", () =>

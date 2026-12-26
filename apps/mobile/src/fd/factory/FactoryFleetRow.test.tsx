@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,
@@ -67,7 +68,7 @@ vi.mock("gt-react-native", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react-native")>();
   // The testing entry renders the English source with no provider and no React.
   const sourceGT = await gt.getGT();
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource };
 });
 
 import { FactoryFleetRow } from "./FactoryFleetRow";

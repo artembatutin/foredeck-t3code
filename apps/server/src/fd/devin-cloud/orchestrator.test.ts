@@ -1,7 +1,10 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { RepositorySet } from "../multirepo/index.ts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
-import { CommandId, MessageId, ProjectId, ProviderInstanceId, ThreadId } from "@t3tools/contracts";
+import { CommandId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import { DEFAULT_DEVIN_CLOUD_SETTINGS } from "@t3tools/provider-acp-registry/fd/devin-cloud";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
@@ -21,15 +24,16 @@ import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as RuntimePolicy from "../../orchestration-v2/RuntimePolicy.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import * as AgentSourceControlEnvironment from "../../sourceControl/AgentSourceControlEnvironment.ts";
 import * as WorkspaceFolders from "../../workspace/WorkspaceFolders.ts";
 import * as ProviderAdapterRegistry from "../../orchestration-v2/ProviderAdapterRegistry.ts";
-import * as ProviderReplayHarness from "../../orchestration-v2/testkit/ProviderReplayHarness.ts";
-import { makeDevinCloudAdapterV2 } from "./adapter.ts";
+import * as ProviderReplayHarness from "../../../testkit/ProviderReplayHarness.ts";
+import { makeDevinCloudAdapter } from "./adapter.ts";
 import { DevinCloudDriver } from "./driver.ts";
 
 const registryFor = (client: HttpClient.HttpClient, instanceId: ProviderInstanceId) =>
   ProviderAdapterRegistry.layerFromAdaptersEffect(
-    makeDevinCloudAdapterV2({
+    makeDevinCloudAdapter({
       instanceId,
       settings: { ...DEFAULT_DEVIN_CLOUD_SETTINGS, enabled: true, organizationId: "org-test" },
       apiKey: "test-key",
@@ -39,7 +43,7 @@ const registryFor = (client: HttpClient.HttpClient, instanceId: ProviderInstance
     Layer.provide(
       Layer.mergeAll(
         NodeServices.layer,
-        IdAllocator.layer,
+        IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
         TestProviderHost.layer({ runBackgroundWork: false }).pipe(
           Layer.provide(NodeServices.layer),
         ),
@@ -52,6 +56,7 @@ const runtimePolicyFor = (client: HttpClient.HttpClient, instanceId: ProviderIns
   RuntimePolicy.layerFromProjectStore.pipe(
     Layer.provide(ServerSettings.layerTest().pipe(Layer.orDie)),
     Layer.provide(Layer.mock(RepositorySet.RepositorySet)({})),
+    Layer.provide(AgentSourceControlEnvironment.layerNone),
     Layer.provide(
       Layer.mock(WorkspaceFolders.WorkspaceFolders)({
         forThread: () => Effect.succeed({ folders: [], extraRoots: [] }),
@@ -77,7 +82,7 @@ const runtimePolicyFor = (client: HttpClient.HttpClient, instanceId: ProviderIns
         Layer.provide(
           Layer.mergeAll(
             NodeServices.layer,
-            IdAllocator.layer,
+            IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
             TestProviderHost.layer({ runBackgroundWork: false }).pipe(
               Layer.provide(NodeServices.layer),
             ),

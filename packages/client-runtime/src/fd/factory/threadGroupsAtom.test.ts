@@ -1,12 +1,12 @@
 import { describe, expect, it } from "@effect/vitest";
 import {
   EnvironmentId,
-  type OrchestrationV2ThreadShell,
   ProjectId,
   RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,
@@ -14,7 +14,9 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 
 import { threadKey } from "../../state/entities.ts";
 import { v2Now, v2ThreadShell } from "../../state/orchestrationV2TestFixtures.ts";

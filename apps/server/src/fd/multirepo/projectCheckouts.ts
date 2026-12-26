@@ -1,4 +1,4 @@
-import type { OrchestrationProjectShell } from "@t3tools/contracts";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
 
 /** Reuse remote-request discovery for each configured checkout without changing project identity. */
 export function projectCheckouts(

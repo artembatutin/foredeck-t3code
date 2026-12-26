@@ -1,4 +1,4 @@
-import type { ServerSettings } from "@t3tools/contracts";
+import type { ServerSettings } from "@t3tools/contracts/settings";
 import {
   SAVED_PROMPT_NAME_MAX_LENGTH as NAME_MAX_LENGTH,
   SAVED_PROMPT_TEXT_MAX_LENGTH as PROMPT_MAX_LENGTH,

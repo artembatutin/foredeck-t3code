@@ -1,7 +1,7 @@
-import { msg, plural, part, select } from "gt-react-native";
-import type { ScheduledTask } from "@t3tools/contracts";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import { mSource, msg, plural, part, select } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -82,7 +82,10 @@ const INTERVAL_UNITS = [
   ],
 ] as const;
 
-export function formatScheduledTaskInterval(everyMs: number, resolve: MessageResolver = m): string {
+export function formatScheduledTaskInterval(
+  everyMs: number,
+  resolve: MessageResolver = mSource,
+): string {
   let remaining = everyMs;
   const parts: string[] = [];
   for (const [size, every, amount] of INTERVAL_UNITS) {
@@ -113,7 +116,7 @@ const WEEKDAY_KEYS = [
 export function formatNextScheduledTaskRun(
   nextRunAt: string,
   now: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   const next = new Date(nextRunAt);
   const current = new Date(now);
@@ -182,7 +185,7 @@ const RUN_STATUS_LABELS = {
 // A failed run with an error already shows "Last run failed: <error>".
 export function formatScheduledTaskRunStatus(
   task: Pick<ScheduledTask, "lastRunStatus" | "lastRunError">,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (task.lastRunStatus === "never") return null;
   if (task.lastRunStatus === "failed" && task.lastRunError) return null;

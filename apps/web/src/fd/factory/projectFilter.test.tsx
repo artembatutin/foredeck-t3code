@@ -5,7 +5,7 @@ import {
   factoryFleetGroups,
   type FactoryStatusPresentation,
 } from "@t3tools/client-runtime/fd/factory";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryFinishedDelivery } from "@t3tools/contracts/fd/factory";
 import { defaultParseSearch, defaultStringifySearch } from "@tanstack/react-router";
 import { describe, expect, it } from "vite-plus/test";

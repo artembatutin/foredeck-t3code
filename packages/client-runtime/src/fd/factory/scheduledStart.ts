@@ -1,5 +1,6 @@
-import type { ProjectId, ScheduledTask } from "@t3tools/contracts";
-import { mFallback, msg, type M } from "gt-i18n";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScheduledTask } from "@t3tools/contracts/scheduledTask";
+import { mSource, msg, type M } from "gt-i18n";
 
 import { formatConjunctionList } from "../../listFormat.ts";
 
@@ -22,7 +23,7 @@ export const factoryStartingScheduledTasks = <
 export function factoryScheduledStartNotice(
   tasks: ReadonlyArray<{ readonly title: string; readonly schedule?: string | undefined }>,
   locale: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   const [only] = tasks;
   if (only === undefined) return null;

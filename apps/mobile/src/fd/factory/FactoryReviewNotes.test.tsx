@@ -1,4 +1,5 @@
-import { ProjectId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,

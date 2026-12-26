@@ -1,8 +1,5 @@
-import type {
-  OrchestrationProjectShell,
-  ProjectRepositoryInput,
-  ProjectRepositoryInputs,
-} from "@t3tools/contracts";
+import type { OrchestrationProjectShell } from "@t3tools/contracts/orchestrationProject";
+import type { ProjectRepositoryInput, ProjectRepositoryInputs } from "@t3tools/contracts/project";
 import { msg } from "gt-i18n";
 
 /** The primary entry retains the existing working directory, including a subdirectory. */

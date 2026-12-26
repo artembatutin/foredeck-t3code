@@ -1,8 +1,8 @@
 import type {
-  ModelSelection,
   ProviderOptionDescriptor,
   SelectProviderOptionDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/model";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { type FactoryTaskRisk, isFactoryEffortOptionId } from "@t3tools/contracts/fd/factory";
 
 const isEffortOption = (

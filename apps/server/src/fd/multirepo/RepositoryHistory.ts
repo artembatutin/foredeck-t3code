@@ -1,4 +1,4 @@
-import { RepositoryTargetError } from "@t3tools/contracts";
+import { RepositoryTargetError } from "@t3tools/contracts/fd/multirepo";
 import * as Effect from "effect/Effect";
 import type { ProjectionCheckpointContext } from "../../orchestration-v2/ProjectionStore.ts";
 
@@ -30,9 +30,9 @@ export const select = Effect.fn("RepositoryHistory.select")(function* (
   };
 });
 
-/** A stopped turn owns its captured snapshots; failed runs are captured only in multi-repository threads. */
-export const isReadableRun = (status: string, multiRepository: boolean) =>
+/** Every settled turn owns the snapshots captured when it ended. */
+export const isReadableRun = (status: string) =>
   status === "completed" ||
   status === "cancelled" ||
   status === "interrupted" ||
-  (multiRepository && status === "failed");
+  status === "failed";

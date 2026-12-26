@@ -3,7 +3,7 @@ import {
   type WorkShownPriority,
   type WorkWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   WorkItemDetail,
   WorkItemField,
@@ -295,7 +295,7 @@ export function WorkAssigneePicker({
 /**
  * Me: the source names its signed-in account, so until the write lands the item shows Me.
  */
-export const workAssignMeChoice = (me: string, update: WorkFieldUpdate): WorkPersonChoice => ({
+const workAssignMeChoice = (me: string, update: WorkFieldUpdate): WorkPersonChoice => ({
   key: "me",
   label: me,
   onSelect: () => void update({ assignToMe: true }, { assignee: { id: "me", label: me } }),

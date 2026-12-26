@@ -1,4 +1,5 @@
-import { OrchestratorMcpFailure, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Effect from "effect/Effect";

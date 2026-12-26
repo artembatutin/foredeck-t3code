@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest";
-import { ProviderDriverKind } from "@t3tools/contracts";
-import { AcpProviderCapabilitiesV2 } from "@t3tools/provider-acp/server/adapter";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { AcpProviderCapabilities } from "@t3tools/provider-acp/server/adapter";
 import * as Effect from "effect/Effect";
 import type * as EffectAcpSchema from "effect-acp/compat";
 
@@ -38,7 +38,7 @@ describe("devinExecutionFailure", () => {
     for (const text of [
       `The CLI printed "${REFUSAL}" earlier, so I switched models.`,
       `${REFUSAL}\nI'll retry with another model.`,
-      `${WARNING}`,
+      WARNING,
       "Error: Execution failed: timeout",
       "",
     ]) {
@@ -49,7 +49,7 @@ describe("devinExecutionFailure", () => {
 
 const flavor = {
   driver: ProviderDriverKind.make("devin"),
-  capabilities: AcpProviderCapabilitiesV2,
+  capabilities: AcpProviderCapabilities,
   makeRuntime: () => Effect.die("The watch never starts a runtime."),
 };
 

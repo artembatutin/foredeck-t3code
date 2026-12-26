@@ -4,17 +4,16 @@
  *
  * @module ProviderUsageAnalytics
  */
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type {
-  ModelSelection,
   OrchestrationV2Actor,
   OrchestrationV2CreationSource,
   OrchestrationV2ProviderTurn,
   OrchestrationV2RunAttempt,
-  ProviderInteractionMode,
-  RunId,
-  RuntimeMode,
-  TurnTokenUsage,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { TurnTokenUsage } from "@t3tools/contracts/providerRuntime";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -24,8 +23,10 @@ import {
   getModelSelectionBooleanOptionValue,
   getModelSelectionStringOptionValue,
 } from "@t3tools/shared/model";
+import { PROVIDER_PROCESS_EXIT_CODES } from "@t3tools/provider-core/server/failure";
 import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as AnalyticsService from "./AnalyticsService.ts";
+import type { ToolCountField } from "./eventProjection.ts";
 import { modelLabel } from "./ProviderDimensions.ts";
 
 // Bump when a field changes meaning, so reports can split old and new rows.
@@ -63,6 +64,12 @@ export interface ProviderTurnReport {
   readonly driver: string;
   readonly providerTurn: OrchestrationV2ProviderTurn;
   readonly context?: ProviderTurnAnalyticsContext;
+  /** Time to the turn's first output of any kind: reasoning, a plan or text. */
+  readonly ttftMs?: number;
+  /** Tool calls the turn made, by kind. Full only: `eventProjection.ts` drops them at Minimal. */
+  readonly toolCounts?: Readonly<Partial<Record<ToolCountField, number>>>;
+  /** Generic tool calls the turn made, by a key from the closed list in `toolNames.ts`. Full only. */
+  readonly toolNameCounts?: Readonly<Record<string, number>>;
 }
 
 export interface RunSettledReport {
@@ -71,6 +78,10 @@ export interface RunSettledReport {
   readonly completedAt: DateTime.Utc;
   // Run-owned children were still open when the run settled; their later turns are not added.
   readonly childrenRunning: boolean;
+  /** The closed failure class of a failed run. */
+  readonly failureClass?: string;
+  /** Read only to tell a provider process exit apart. Never sent. */
+  readonly failureCode?: string | null;
 }
 
 type Properties = Readonly<Record<string, unknown>>;
@@ -138,7 +149,11 @@ function modelObservation(
   if (distinct.size === 0 || models.some((entry) => entry === undefined || entry.length === 0)) {
     return {};
   }
-  return defined({ mixedModels: false, observedModel: label([...distinct][0]!) });
+  const observed = [...distinct][0]!;
+  return defined({
+    mixedModels: false,
+    observedModel: label(observed),
+  });
 }
 
 function selectionProperties(
@@ -194,6 +209,9 @@ export function providerTurnProperties(
     ...modelObservation([usage?.models], label),
     segment: context?.segment,
     childKind: childKind(context),
+    ttftMs: report.ttftMs,
+    ...report.toolCounts,
+    toolNameCounts: report.toolNameCounts,
     durationMs:
       providerTurn.startedAt && providerTurn.completedAt
         ? Math.max(
@@ -263,7 +281,7 @@ const MAX_TRACKED_RUNS = 2048;
  * replaces its earlier copy, a settled run ignores late turns, and a run whose
  * initial attempt started before this process reports `lifecycleObserved: false`.
  */
-export class RequestUsageLedger {
+class RequestUsageLedger {
   private readonly open = new Map<RunId, RequestEntry>();
   private readonly settled = new Set<RunId>();
 
@@ -295,6 +313,12 @@ export class RequestUsageLedger {
       segment: report.context?.segment,
       providerTurn: report.providerTurn,
     });
+  }
+
+  /** The open run's driver and context, read before `settle` closes it. */
+  peek(runId: RunId) {
+    const entry = this.open.get(runId);
+    return { driver: entry?.driver, context: entry?.context };
   }
 
   settle(report: RunSettledReport, labeler: ModelLabeler): Properties | undefined {
@@ -420,9 +444,22 @@ export const layer = Layer.effect(
         );
       }),
       runSettled: Effect.fn("ProviderTurnAnalytics.runSettled")(function* (report) {
+        const { driver } = ledger.peek(report.runId);
         const properties = ledger.settle(report, yield* labeler);
-        if (properties !== undefined) {
-          yield* analytics.record("provider.request.completed", properties);
+        if (properties === undefined) return;
+        yield* analytics.record("provider.request.completed", properties);
+        if (report.status === "failed") {
+          if (PROVIDER_PROCESS_EXIT_CODES.has(report.failureCode ?? "")) {
+            yield* analytics.record("provider.session.crashed", {
+              provider: driver ?? "unknown",
+            });
+          }
+          yield* analytics.recordError({
+            runtime: "server",
+            source: "provider.run",
+            errorTag: report.failureClass ?? "ProviderRunFailed",
+            provider: driver,
+          });
         }
       }),
     };

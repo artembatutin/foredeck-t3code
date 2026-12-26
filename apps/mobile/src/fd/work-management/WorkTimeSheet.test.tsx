@@ -1,5 +1,6 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import { workLocalDay, workTimeStartedAt } from "@t3tools/client-runtime/fd/work-management";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   type WorkItemDetail,
   WorkItemId,
@@ -93,7 +94,9 @@ vi.mock("../../components/ui/ListSection", () => ({
     </section>
   ),
 }));
-vi.mock("../../lib/time", () => ({ relativeTime: () => "1m" }));
+vi.mock("@t3tools/client-runtime/relative-time", () => ({
+  formatRelativeTimeLabel: () => "1m ago",
+}));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "request-1" }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: string) => (world.commands[command] ??= vi.fn()),

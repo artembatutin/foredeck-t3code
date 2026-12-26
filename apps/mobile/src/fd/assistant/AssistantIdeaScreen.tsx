@@ -8,7 +8,7 @@ import {
   ideaStage,
   portfolioRowTitle,
 } from "@t3tools/client-runtime/fd/assistant";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { type StaticScreenProps, useNavigation } from "@react-navigation/native";
 import { T, useGT, useMessages } from "gt-react-native";
 import { View } from "react-native";

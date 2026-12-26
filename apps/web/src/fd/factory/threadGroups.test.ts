@@ -14,14 +14,14 @@ import {
   RuntimeRequestId,
   ScheduledTaskId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
 import { type FactoryDelivery, FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { WorkItemId, WorkSourceId } from "@t3tools/contracts/fd/work-management";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import { buildThreadActionItems } from "../../components/CommandPalette.logic";
-import { filterSidebarV2VisibleThreads } from "../../components/Sidebar.logic";
 import { makeThreadFixture } from "../../test-fixtures";
 import { factorySearchableThreads, factorySidebarGroups } from "./threadGroups";
 
@@ -67,18 +67,17 @@ describe("the sidebar's Factory thread groups", () => {
   it("leaves a delivery's reviewer out of the top level, under its author", () => {
     const threads = [thread("author"), thread("reviewer"), thread("other")];
     const underParent = factoryListUnderParent(new Set(), groupsOf(threads));
-    expect(ids(filterSidebarV2VisibleThreads(threads, null, underParent))).toEqual([
-      ThreadId.make("author"),
-      ThreadId.make("other"),
-    ]);
+    expect(
+      ids(filterVisibleThreadListThreads(threads, { delegatedUnderParent: underParent })),
+    ).toEqual([ThreadId.make("author"), ThreadId.make("other")]);
   });
 
   it("keeps the reviewer top-level while the author's thread is not listed", () => {
     const threads = [thread("author", "2026-12-05T12:00:00.000Z"), thread("reviewer")];
     const underParent = factoryListUnderParent(new Set(), groupsOf(threads));
-    expect(ids(filterSidebarV2VisibleThreads(threads, null, underParent))).toEqual([
-      ThreadId.make("reviewer"),
-    ]);
+    expect(
+      ids(filterVisibleThreadListThreads(threads, { delegatedUnderParent: underParent })),
+    ).toEqual([ThreadId.make("reviewer")]);
   });
 
   it("opens the author row for an open reviewer and lays the author row out as one", () => {
@@ -92,11 +91,9 @@ describe("the sidebar's Factory thread groups", () => {
   it("still finds the reviewer in search", () => {
     const threads = [thread("author"), thread("reviewer")];
     const groups = groupsOf(threads);
-    const listed = filterSidebarV2VisibleThreads(
-      threads,
-      null,
-      factoryListUnderParent(new Set(), groups),
-    );
+    const listed = filterVisibleThreadListThreads(threads, {
+      delegatedUnderParent: factoryListUnderParent(new Set(), groups),
+    });
     const grouped = new Set(groups.authorOf.keys());
     expect(ids(factorySearchableThreads(listed, threads, grouped, () => true))).toEqual([
       ThreadId.make("author"),
@@ -116,7 +113,6 @@ describe("the sidebar's Factory thread groups", () => {
     ).toBe(true);
     const items = buildThreadActionItems({
       threads,
-      delegatedUnderParent: new Set(),
       projectByKey: new Map(),
       icon: null,
       runThread: async () => undefined,
@@ -162,11 +158,9 @@ describe("the sidebar's stacks of a scheduled task's runs", () => {
   it("lists three runs of one task as one row counting 3, beside the other thread", () => {
     const threads = [thread("run-1"), thread("run-2"), thread("run-3"), thread("other")];
     const groups = groupsOfRuns([run("run-1", 1), run("run-2", 2), run("run-3", 3)]);
-    const rows = filterSidebarV2VisibleThreads(
-      threads,
-      null,
-      factoryListUnderParent(new Set(), groups),
-    );
+    const rows = filterVisibleThreadListThreads(threads, {
+      delegatedUnderParent: factoryListUnderParent(new Set(), groups),
+    });
     expect(ids(rows)).toEqual([ThreadId.make("run-3"), ThreadId.make("other")]);
     const stack = groups.byAuthor.get(key("run-3"));
     expect(stack?.kind).toBe("scheduledTask");
@@ -181,11 +175,9 @@ describe("the sidebar's stacks of a scheduled task's runs", () => {
   it("keeps a run waiting on approval on its own row, out of the count", () => {
     const threads = [thread("run-1"), thread("run-2"), thread("run-3"), thread("other")];
     const groups = groupsOfRuns([run("run-1", 1), run("run-2", 2, true), run("run-3", 3)]);
-    const rows = filterSidebarV2VisibleThreads(
-      threads,
-      null,
-      factoryListUnderParent(new Set(), groups),
-    );
+    const rows = filterVisibleThreadListThreads(threads, {
+      delegatedUnderParent: factoryListUnderParent(new Set(), groups),
+    });
     expect(ids(rows)).toEqual([
       ThreadId.make("run-2"),
       ThreadId.make("run-3"),

@@ -1,14 +1,14 @@
 import { assert } from "@effect/vitest";
+import { AuthWorkReadScope } from "@t3tools/contracts/auth";
 import {
-  AuthWorkReadScope,
   CommandId,
   MessageId,
-  type PullRequestState,
   type RunId,
   type RuntimeRequestId,
   type ThreadId,
-  type ThreadPullRequestLink,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type PullRequestState } from "@t3tools/contracts/pullRequest";
+import { type ThreadPullRequestLink } from "@t3tools/contracts/threadPullRequest";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef, WorkSetStatusInput } from "@t3tools/contracts/fd/work-management";
 import * as DateTime from "effect/DateTime";

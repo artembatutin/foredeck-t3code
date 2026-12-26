@@ -1,4 +1,4 @@
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import { type Msg, useGT, useMessages } from "gt-react";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 

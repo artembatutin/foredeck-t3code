@@ -1,9 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  PullRequestOperationError,
-  SourceControlProviderKind,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { PullRequestOperationError } from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as GitHubRequestPolicy from "@t3tools/source-control-github/server/GitHubRequestPolicy";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
@@ -104,7 +102,16 @@ const authorResolves = (worktreePath: string, baseTip: string) =>
     const fileSystem = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     // Exits 1 with the conflict left in the worktree.
-    yield* git(worktreePath, ["merge", "--no-ff", "--no-commit", baseTip]).pipe(Effect.ignore);
+    yield* git(worktreePath, [
+      "-c",
+      "user.name=Ada Lovelace",
+      "-c",
+      "user.email=ada@example.com",
+      "merge",
+      "--no-ff",
+      "--no-commit",
+      baseTip,
+    ]).pipe(Effect.ignore);
     yield* fileSystem.writeFileString(
       path.join(worktreePath, "export.ts"),
       "export const x = 1;\nexport const y = 2;\n",

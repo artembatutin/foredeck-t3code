@@ -1,11 +1,12 @@
-import { ProjectId, ProviderInteractionMode, RuntimeMode, ThreadId } from "@t3tools/contracts";
+import { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { FactoryReviewedExecution } from "@t3tools/contracts/fd/factory";
 import type { WorkItemId, WorkSourceId, WorkStatus } from "@t3tools/contracts/fd/work-management";
 import { randomUuidV4 } from "@t3tools/provider-core/server/randomUuid";
 import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
-import { identity } from "effect/Function";
+import * as Function from "effect/Function";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
@@ -1772,7 +1773,9 @@ const make = Effect.gen(function* () {
   const runAdmitted = <A, E, R>(
     admitted: Admitted,
     dispatch: Effect.Effect<A, E, R>,
-    restore: <X, Y, Z>(effect: Effect.Effect<X, Y, Z>) => Effect.Effect<X, Y, Z> = identity,
+    restore: <X, Y, Z>(
+      effect: Effect.Effect<X, Y, Z>,
+    ) => Effect.Effect<X, Y, Z> = Function.identity,
   ) =>
     restore(Effect.andThen(probe.admitted(admitted), dispatch)).pipe(
       Effect.ensuring(settleDispatch(admitted)),
@@ -1795,7 +1798,7 @@ const make = Effect.gen(function* () {
         return runAdmitted(
           admitted,
           dispatch(admitted),
-          options?.interruptible === true ? restore : identity,
+          options?.interruptible === true ? restore : Function.identity,
         ).pipe(Effect.map((value) => ({ decision, value: Option.some(value) })));
       }),
     );

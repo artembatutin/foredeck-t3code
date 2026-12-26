@@ -1,5 +1,5 @@
 import type { ChildThreadApproval } from "@t3tools/client-runtime/state/thread-requests";
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
@@ -15,7 +15,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };
@@ -67,21 +67,24 @@ describe("a child thread approval over a connection without the operate scope", 
     state.canRespond = canRespond;
     state.approvals = [approval];
     act(() => {
-      renderer = create(<ChildThreadApprovals threadRef={null} />);
+      renderer = create(<ChildThreadApprovals threadRef={null} onOpenThread={() => {}} />);
     });
-    return { text: textOf(renderer!.root), buttons: renderer!.root.findAllByType("button") };
+    return {
+      text: textOf(renderer!.root),
+      approve: renderer!.root.findAllByType("button").filter((b) => textOf(b) === "Approve"),
+    };
   };
 
   it("says why its greyed choices cannot be used", () => {
-    const { text, buttons } = render(false, entry("live"));
+    const { text, approve } = render(false, entry("live"));
     expect(text).toContain(SENTENCE);
-    expect(buttons.map((b) => b.props.disabled)).toEqual([true]);
+    expect(approve.map((b) => b.props.disabled)).toEqual([true]);
   });
 
   it("says nothing about the connection when it can respond", () => {
-    const { text, buttons } = render(true, entry("live"));
+    const { text, approve } = render(true, entry("live"));
     expect(text).not.toContain(SENTENCE);
-    expect(buttons.map((b) => b.props.disabled)).toEqual([false]);
+    expect(approve.map((b) => b.props.disabled)).toEqual([false]);
   });
 
   it("leaves the gone-process notice alone", () => {

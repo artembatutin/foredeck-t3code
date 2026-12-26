@@ -1,10 +1,5 @@
-import {
-  CommandId,
-  ModelSelection,
-  NonNegativeInt,
-  PositiveInt,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId, NonNegativeInt, PositiveInt, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { ModelSelection } from "@t3tools/contracts/modelSelection";
 import { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";

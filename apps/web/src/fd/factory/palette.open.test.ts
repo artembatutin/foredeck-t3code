@@ -1,4 +1,5 @@
-import { EnvironmentId, type ServerConfig } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import { WORK_MANAGEMENT_CAPABILITY } from "@t3tools/contracts/fd/work-management";
 import { describe, expect, it, vi } from "vite-plus/test";
 

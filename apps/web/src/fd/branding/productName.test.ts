@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a plain test that reads a few source files.
+// oxlint-disable effecttsgo/node-builtin-import -- a plain test that reads a few source files.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
@@ -6,7 +6,7 @@ import { describe, expect, it } from "vite-plus/test";
 const SRC = NodePath.resolve(import.meta.dirname, "../..");
 const BOOT_ERROR = "lib/bootError.ts";
 const MULTIPLE_ACCOUNTS_NOTE = "components/settings/MultipleAccountsNote.tsx";
-const WORKFLOW_RUNS_VIEW = "components/workflows/WorkflowRunsView.tsx";
+const WORKFLOW_INBOX = "components/workflows/WorkflowInbox.tsx";
 const CONNECT_AGENT_SURFACE = "components/auth/ConnectAgentSurface.tsx";
 const LINKED_ENVIRONMENTS_SETTINGS = "components/settings/LinkedEnvironmentsSettings.tsx";
 const WELCOME_PAGE = "components/onboarding/WelcomePage.tsx";
@@ -17,13 +17,11 @@ const LABS_SETTINGS_PANEL = "components/settings/LabsSettingsPanel.tsx";
 
 const FILES_THAT_NAME_THE_APP = [
   BOOT_ERROR,
-  "components/sidebar/SidebarHostPressureWarning.tsx",
   "components/chat/ThreadDetailsMachineLoad.tsx",
   "components/chat/turnDetailAnnouncement.ts",
   "components/settings/DatabaseStorageNotice.tsx",
   MULTIPLE_ACCOUNTS_NOTE,
   "components/settings/LocalEnvironmentSetting.tsx",
-  "components/settings/providerStatus.ts",
   "components/sidebar/SidebarFolderDrop.tsx",
   "components/RightPanelTabs.tsx",
   "components/EnvironmentContextChip.tsx",
@@ -34,7 +32,6 @@ const FILES_THAT_NAME_THE_APP = [
   "components/pullRequest/PullRequestsPage.tsx",
   "components/chat/RightPanelSurfaceContent.tsx",
   "components/usage/UsageAccessDialog.tsx",
-  "components/usage/UsageAccessReads.tsx",
   "components/desktop/SshPasswordPromptDialog.tsx",
   "components/settings/ConnectionsSettings.tsx",
   "components/desktopUpdate.logic.ts",
@@ -63,6 +60,8 @@ const FILES_THAT_NAME_THE_APP = [
   "components/settings/ThemeImportDialog.tsx",
   "connection/platform.ts",
   "components/settings/SnapShotSettings.tsx",
+  "components/settings/McpServerDialog.tsx",
+  "components/settings/CodexSetupSection.tsx",
   STANDALONE_PAGE,
 ];
 
@@ -89,7 +88,7 @@ describe("web app product name", () => {
   });
 
   it("does not send the empty Workflows page to the upstream guide", () => {
-    expect(read(WORKFLOW_RUNS_VIEW)).not.toContain("pingdotgg/t3code");
+    expect(read(WORKFLOW_INBOX)).not.toContain("pingdotgg/t3code");
   });
 
   it("does not send an agent sign-in to the removed Use T3 Code in another app dialog", () => {

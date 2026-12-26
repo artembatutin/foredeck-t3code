@@ -1,5 +1,5 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { isAssistantThread } from "@t3tools/shared/fd/assistant";
 import { useNavigation } from "@react-navigation/native";
 import { T, part, plural, useGT } from "gt-react-native";

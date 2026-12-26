@@ -8,12 +8,14 @@ import {
   ProjectId,
   RuntimeRequestId,
   ThreadId,
-  type ProviderUserInputAnswers,
+} from "@t3tools/contracts/baseSchemas";
+import {
   type AssistantOverview,
   type AssistantReviewSnapshot,
   type AssistantReviewStarted,
   type SpokenReply,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fd/assistant";
+import { type ProviderUserInputAnswers } from "@t3tools/contracts/providerPolicy";
 import {
   type WorkItemId,
   workItemRefString,

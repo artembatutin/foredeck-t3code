@@ -1,5 +1,5 @@
 import appCss from "~/index.css?inline";
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   WorkItemId,
   type WorkItemSummary,

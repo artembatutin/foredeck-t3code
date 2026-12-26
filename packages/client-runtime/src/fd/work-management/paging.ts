@@ -9,7 +9,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import * as Option from "effect/Option";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 
 /**
  * Paging rules for Work lists, shared by web and mobile. A list is one query per page; page `n`

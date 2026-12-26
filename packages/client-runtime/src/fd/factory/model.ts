@@ -1,4 +1,5 @@
-import type { ProjectId, ServerConfig, ThreadId } from "@t3tools/contracts";
+import type { ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ServerConfig } from "@t3tools/contracts/server";
 import {
   classifyPendingAction,
   PENDING_ACTION_LABELS,
@@ -20,7 +21,7 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import type { AgentReviewSeverity } from "@t3tools/contracts/fd/agent-review";
 import type { WorkItemRef, WorkStatus } from "@t3tools/contracts/fd/work-management";
-import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
+import { mSource, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { WORK_SETTINGS_LINK_TEXT } from "../work-management/index.ts";
@@ -147,7 +148,7 @@ const FACTORY_STEP_LABELS: Record<FactoryStageStepKey, string | Msg> = {
   merge: msg({ context: "a delivery's last stage" })`Merge`,
 };
 
-export const factoryStepLabel = (key: FactoryStageStepKey, resolve: M = mFallback) =>
+export const factoryStepLabel = (key: FactoryStageStepKey, resolve: M = mSource) =>
   resolve(FACTORY_STEP_LABELS[key]);
 
 /**
@@ -221,7 +222,7 @@ export const factoryCurrentStep = (delivery: FactoryStepInput): FactoryStageStep
  */
 export const factoryStageStepLabel = (
   delivery: FactoryStepInput,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   if (delivery.stage === undefined) return undefined;
   const key = factoryCurrentStep(delivery);
@@ -271,7 +272,7 @@ const CRITERION_PREFIX = /^Criterion \d+(?: \((?:[^()]|\([^()]*\))*\))?: /;
 export const factoryBlockedAction = (
   code: FactoryBlockReason | null | undefined,
   command: string | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   switch (code) {
     case "credential_scope":
@@ -335,7 +336,7 @@ export const factoryBlockedLine = (
     readonly reviews?: FactoryDelivery["reviews"] | undefined;
     readonly blockCommand?: string | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryBlockedLine | undefined => {
   if (delivery.status !== "blocked") return undefined;
   if (factoryBlockedByReview(delivery)) {
@@ -384,7 +385,7 @@ export const factoryCapacityNote = (
     readonly note?: string | undefined;
     readonly status?: FactoryStatus | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
   formatTime: (iso: string) => string = factoryLocalTime,
 ): string | undefined =>
   waitsOnLimit(delivery) && delivery.limitWait !== undefined
@@ -404,7 +405,7 @@ export const factoryLocalTime = (iso: string): string =>
 /** What a delivery whose stage waits for its model's usage limit says, with when it resumes. */
 export const factoryLimitWaitNote = (
   resetAt: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   formatTime: (iso: string) => string = factoryLocalTime,
 ): string => {
   const time = formatTime(resetAt);
@@ -479,7 +480,7 @@ export const factoryResumeMoves = (code: FactoryBlockReason | null | undefined):
  */
 export const factoryBlockedNextStep = (
   code: FactoryBlockReason | null | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null => {
   switch (code) {
     // The server's text ends in how to answer: a reply in the thread that asked, or a comment
@@ -636,7 +637,7 @@ export const factoryBlockedAtVerify = (delivery: FactoryVerifyBlockDelivery): bo
  */
 export const factoryBlockedOnVerifyText = (
   deliveries: ReadonlyArray<FactoryVerifyBlockDelivery> | null | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null => {
   const count = (deliveries ?? []).filter(factoryBlockedAtVerify).length;
   if (count === 0) return null;
@@ -670,7 +671,7 @@ export const factoryVerifyBlockCard = (
     readonly verifyCommand: FactoryCommand | null | undefined;
     readonly nowMs: number;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryVerifyBlockCard | null => {
   const facts = delivery.verifyBlock;
   if (facts === undefined || !factoryBlockedAtVerify(delivery)) return null;
@@ -739,7 +740,7 @@ export const factoryNextAction = (
     /** A decision asked on one of its threads; see `factoryThreadWait`. */
     readonly waitsOn?: Pick<FactoryPendingActionRow, "label" | "reason"> | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryNextAction => {
   const next = statusNextAction(delivery, resolve);
   const { waitsOn } = delivery;
@@ -760,7 +761,7 @@ const statusNextAction = (
     readonly pullRequest?: { readonly outcome?: string | undefined } | undefined;
     readonly proceeding?: boolean | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryNextAction => {
   const { status, pullRequest, proceeding } = delivery;
   const outcome = pullRequest?.outcome;
@@ -883,7 +884,7 @@ export const factoryStatusPresentation = (
     readonly capacityWait?: boolean | undefined;
     readonly limitWait?: FactoryLimitWait | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryStatusPresentation => {
   const { status } = delivery;
   const yours = factoryNextAction(delivery, resolve).forYou;
@@ -920,7 +921,7 @@ const TITLE_RESTATES_STATUS: ReadonlySet<FactoryStatus> = new Set([
 export const factoryTitleRestatesStatus = (
   status: FactoryStatus,
   title: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): boolean =>
   TITLE_RESTATES_STATUS.has(status) || (status === "approved" && title === resolve(APPROVED_TITLE));
 
@@ -976,7 +977,7 @@ export const factoryItemFacts = (
       | null
       | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<FactoryItemFact> => {
   const { source, queuePriority, delivery } = input;
   // An ended delivery is at no stage; the one it ended at is in its stage history.
@@ -1261,7 +1262,7 @@ const more = (count: number, one: string, many: string) =>
  */
 export const factoryReviewNotes = (
   review: FactoryReviewSummary,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryReviewNotes => {
   const { details } = review;
   if (details === undefined) return { notes: [], omitted: undefined };
@@ -1387,7 +1388,7 @@ export const factoryPendingActionTarget = (
     readonly project: (projectId: ProjectId) => string | undefined;
     readonly thread: (threadId: ThreadId) => string | undefined;
   },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   const project = names.project(row.projectId) ?? row.projectId;
   return row.threadId === null
@@ -1403,7 +1404,7 @@ export const factoryPendingActionTarget = (
  */
 export const factoryPendingActions = (
   pending: FactoryPendingActions | undefined,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryPendingActionsView => {
   if (pending === undefined) return { rows: [], note: undefined };
   const { omitted } = pending;

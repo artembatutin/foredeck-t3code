@@ -14,6 +14,7 @@ export function PanelTabCloseButton({ label, onClick, tooltip }: PanelTabCloseBu
       type="button"
       className="ms-auto flex size-4 shrink-0 cursor-pointer items-center justify-center rounded-sm text-muted-foreground opacity-0 transition-opacity hover:bg-foreground/10 hover:text-foreground focus-visible:opacity-100 group-hover/tab:opacity-100 group-data-[active-tab=true]/tab:opacity-100"
       aria-label={label}
+      onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
         onClick();

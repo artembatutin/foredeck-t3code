@@ -1,6 +1,6 @@
-import type { AssistantReviewSnapshot } from "@t3tools/contracts";
+import type { AssistantReviewSnapshot } from "@t3tools/contracts/fd/assistant";
 import * as Cause from "effect/Cause";
-import { mFallback, msg, type Msg } from "gt-i18n";
+import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 /**
@@ -122,7 +122,7 @@ const UNSAVED = msg("Save or discard your edits first: a start uses what is save
 export function reviewStartAvailability(
   snapshot: Pick<AssistantReviewSnapshot, "start">,
   context: { readonly permitted: boolean; readonly edited: boolean },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) {
   // What stands in the way whatever the owner types, apart from their own unsaved draft.
   const blockers = [
@@ -143,7 +143,7 @@ export function reviewStartAvailability(
 /** Says what a start would freeze, without implying anything is frozen yet. */
 export const reviewFreezeNote = (
   mode: AssistantReviewSnapshot["start"]["mode"],
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) =>
   mode === "amend"
     ? resolve(
@@ -166,7 +166,7 @@ const SCOPE_FIELD_LABELS: Record<string, string | Msg> = {
 };
 
 /** A changed scope field under the name its own section has here. */
-export const reviewScopeFieldLabel = (field: string, resolve: M = mFallback) => {
+export const reviewScopeFieldLabel = (field: string, resolve: M = mSource) => {
   const label = SCOPE_FIELD_LABELS[field];
   return label === undefined ? field : resolve(label);
 };
@@ -178,7 +178,7 @@ export const reviewScopeFieldLabel = (field: string, resolve: M = mFallback) => 
 export const reviewKindNote = (
   kind: AssistantReviewSnapshot["target"]["kind"],
   pipeline: AssistantReviewSnapshot["pipeline"],
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) =>
   kind === "single"
     ? resolve(msg("One delivery and one pull request."))
@@ -200,7 +200,7 @@ export interface ReviewFact {
 /** Where a start would capture and deliver. */
 export const reviewDestinationFacts = (
   { repository, source, sourcesOmitted, item }: AssistantReviewSnapshot["target"],
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<ReviewFact> => [
   ...(repository?.repositories === undefined
     ? [
@@ -264,7 +264,7 @@ export const REVIEW_PROVIDER_NOTE = msg(
 export function reviewRoleFact(
   name: string,
   role: AssistantReviewSnapshot["roles"]["author"],
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReviewFact {
   const options = [
     ...role.options.map((option) => optionText(option, resolve)),
@@ -351,7 +351,7 @@ export const reviewLimitFacts = (
     | "highRiskEffort"
     | "pipeline"
   >,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<ReviewFact> => {
   const upTo = (count: number) => resolve(msg`Up to ${{ count }}`);
   return [
@@ -402,7 +402,7 @@ export const reviewLimitFacts = (
 /** The overrides that exist, or that none does, so the common case stays one line. */
 export function reviewOverrideFact(
   overrides: AssistantReviewSnapshot["overrides"],
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReviewFact {
   const present = overrides.filter(({ state }) => state === "present").map(({ prompt }) => prompt);
   return {
@@ -417,7 +417,7 @@ export function reviewOverrideFact(
 }
 
 /** The reason a request failed, in the words the server gave it. */
-export function reviewFailureText(cause: Cause.Cause<unknown>, resolve: M = mFallback): string {
+export function reviewFailureText(cause: Cause.Cause<unknown>, resolve: M = mSource): string {
   const squashed = Cause.squash(cause);
   return squashed instanceof Error && squashed.message.trim() !== ""
     ? squashed.message

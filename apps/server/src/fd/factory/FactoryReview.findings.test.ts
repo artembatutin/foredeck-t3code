@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_REVIEW_DETAIL_MAX_LENGTH,
   FACTORY_REVIEW_DETAILS_MAX,

@@ -50,7 +50,7 @@ import {
   workItemStatus,
   workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   isWorkNativeStatus,
   type WorkItemDetail as WorkItemDetailValue,
@@ -95,7 +95,7 @@ import { Textarea } from "../../components/ui/textarea";
 import { useComposerDraftStore } from "../../composerDraftStore";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useStableCallback } from "../../hooks/useStableCallback";
-import { useAllEnvironmentShellsBootstrapped, useThreadShells } from "../../state/entities";
+import { useAllEnvironmentShellsBootstrapped, useQuietThreadShells } from "../../state/entities";
 import { useEnvironmentQuery } from "../../state/query";
 import { randomUUID } from "../../lib/utils";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -326,7 +326,7 @@ function LoadedWorkItem({
   const toasts = useWorkToasts();
   const navigate = useNavigate();
   const newThread = useNewThreadHandler();
-  const shells = useThreadShells();
+  const shells = useQuietThreadShells();
   const shellsKnown = useAllEnvironmentShellsBootstrapped();
   const updateItem = useAtomCommand(workCommands.updateItem);
   const setStatus = useAtomCommand(workCommands.setStatus);

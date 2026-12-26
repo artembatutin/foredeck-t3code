@@ -1,26 +1,30 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
+import { CommandId, ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
   GitManagerError,
   type GitManagerServiceError,
   type GitRunStackedActionInput,
   type GitRunStackedActionResult,
+} from "@t3tools/contracts/git";
+import {
   type OrchestrationV2ServerCommand,
   type OrchestrationV2ThreadShell,
-  ProjectId,
+} from "@t3tools/contracts/orchestrationV2";
+import {
   type PullRequestDetail,
   type PullRequestRef,
   type PullRequestUpdateInput,
-  type TaskFolder,
   PullRequestOperationError,
   PullRequestUnavailableError,
-  RunId,
+} from "@t3tools/contracts/pullRequest";
+import {
   SourceControlProviderError,
   SourceControlProviderKind,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
+import { type TaskFolder } from "@t3tools/contracts/workspaceFolders";
 import {
   FactoryDeliveryId,
   FactoryProjectSettings,
@@ -40,7 +44,7 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
-import type { ChildProcess } from "effect/process";
+import type * as ChildProcess from "effect/process/ChildProcess";
 import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as TestClock from "effect/testing/TestClock";
@@ -278,6 +282,7 @@ const fakes = (world: World) =>
       find: () => Effect.sync(() => world.taskFolder),
     }),
     Layer.mock(PullRequestService.PullRequestService)({
+      pollsChecks: () => false,
       invalidate: () => Effect.sync(() => world.savedReads.push("invalidated")).pipe(Effect.asVoid),
       update: (input) => world.hosted?.update(input) ?? Effect.die("No host edits a body here."),
       detail: (reference) =>
@@ -965,7 +970,7 @@ describe("the PR stage", () => {
           }),
         ),
         detail:
-          "Factory could not open the pull request: GitHub refused the request: GitHub refused the credential for github.com. Run `gh auth login --hostname github.com` and retry. Check that the remote is a repository on a host that pull requests can be opened on, such as GitHub, and that this environment is signed in to it under Settings → Source control.",
+          "Factory could not open the pull request: GitHub refused the request: GitHub refused the credential for github.com. Run `gh auth login --hostname github.com`, or check the account in Settings → Source control. Check that the remote is a repository on a host that pull requests can be opened on, such as GitHub, and that this environment is signed in to it under Settings → Source control.",
       },
     ])("blocks after one attempt on $name, saying what the host answered", ({ error, detail }) =>
       withWorld((world) =>

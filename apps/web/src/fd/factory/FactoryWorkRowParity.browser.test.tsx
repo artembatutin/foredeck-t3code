@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import appCss from "~/index.css?inline";
 import {
   factoryFinished,
@@ -10,7 +11,7 @@ import {
   type WorkBoardWorkflows,
   type WorkListGroup,
 } from "@t3tools/client-runtime/fd/work-management";
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,
@@ -102,7 +103,6 @@ vi.mock("./FactoryMergePullRequest", () => ({
 }));
 
 import { render } from "../../../test/render";
-import { m } from "../../i18n/messages";
 import { FdItemRowGrid, FdListTable } from "../list-rows";
 import { WorkItemRow, workMoveTargets } from "../work-management";
 import { FinishedRecently } from "./FactoryFinishedSection";
@@ -233,7 +233,7 @@ function Screens({ width }: { width: number }) {
         ],
       },
     ],
-    m,
+    mSource,
   );
   const running = fleet.find((row) => row.deliveryId === "running");
   const blocked = fleet.find((row) => row.deliveryId === "blocked");
@@ -258,7 +258,7 @@ function Screens({ width }: { width: number }) {
       },
     ],
     nowMs,
-    m,
+    mSource,
   );
   const fleetRow = (row: typeof running) => (
     <FactoryFleetListRow row={row!} onOpen={() => undefined} />

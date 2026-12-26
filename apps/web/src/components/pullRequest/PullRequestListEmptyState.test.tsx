@@ -1,12 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vite-plus/test";
-
-vi.mock("gt-react", async (importOriginal) => {
-  const gt = await importOriginal<typeof import("gt-react")>();
-  const sourceGT = await (await import("gt-react/testing")).getGT();
-  const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { ...gt, useGT: () => sourceGT, T: passthrough, Var: passthrough };
-});
+import { describe, expect, it } from "vite-plus/test";
 
 import { PullRequestListEmptyState } from "./PullRequestListEmptyState";
 
@@ -15,6 +8,7 @@ function emptyState(input: { query: string; filtered: boolean }) {
     <PullRequestListEmptyState
       {...input}
       searching={false}
+      listErrors={[]}
       hasProjects
       canLoadMore={false}
       loadingMore={false}

@@ -1,11 +1,12 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import { type GitRunStackedActionInput } from "@t3tools/contracts/git";
 import {
   type ChangeRequest,
-  type GitRunStackedActionInput,
   type SourceControlProviderError,
   SourceControlProviderKind,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/sourceControl";
 import * as SourceControlProvider from "@t3tools/source-control-core/server/SourceControlProvider";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -188,12 +189,12 @@ export const setup = (options: {
         Layer.mergeAll(
           textGeneration.layer,
           ProviderRegistryMock.layer(),
-          Layer.mock(PullRequestService.PullRequestService)({}),
+          Layer.mock(PullRequestService.PullRequestService)({ pollsChecks: () => false }),
           Layer.succeed(ProjectSetupScriptRunner.ProjectSetupScriptRunner, {
             runForThread: () => Effect.succeed({ status: "no-script" as const }),
           }),
           Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-            resolveLink: () => undefined,
+            resolveLink: () => Effect.undefined,
             get: () => Effect.succeed(host.provider),
             resolve: () => Effect.succeed(host.provider),
             resolveHandle: () => Effect.succeed({ provider: host.provider, context: null }),

@@ -1,13 +1,13 @@
 import {
   type MessageId,
   type NodeId,
-  type ProviderDriverKind,
   type ProviderThreadId,
   type RunId,
   type RuntimeRequestId,
   ThreadId,
-  type ThreadPullRequestKey,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { type ThreadPullRequestKey } from "@t3tools/contracts/threadPullRequest";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

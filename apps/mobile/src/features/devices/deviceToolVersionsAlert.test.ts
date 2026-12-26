@@ -3,9 +3,9 @@ import {
   deviceToolUpdatePolicy,
   deviceToolVersionLabels,
 } from "@t3tools/client-runtime/state/device";
-import type { DeviceServiceState } from "@t3tools/contracts";
+import type { DeviceServiceState } from "@t3tools/contracts/device";
 import * as Cause from "effect/Cause";
-import { mFallback } from "gt-react-native";
+import { mSource } from "gt-react-native";
 import { describe, expect, it } from "vite-plus/test";
 
 import { deviceToolVersionsAlert } from "./deviceToolVersionsAlert";
@@ -33,7 +33,7 @@ const state: DeviceServiceState = {
 
 describe("deviceToolVersionsAlert", () => {
   it("opens by naming the Foredeck server as the owner of tool versions", () => {
-    const { message } = deviceToolVersionsAlert(state, "local", mFallback);
+    const { message } = deviceToolVersionsAlert(state, "local", mSource);
     expect(
       message.startsWith("This environment's Foredeck server chooses device tool versions"),
     ).toBe(true);
@@ -43,12 +43,12 @@ describe("deviceToolVersionsAlert", () => {
 
   it("offers the check only when the server supports inspection", () => {
     expect(
-      deviceToolVersionsAlert({ ...state, supportsToolInspection: true }, "local", mFallback)
+      deviceToolVersionsAlert({ ...state, supportsToolInspection: true }, "local", mSource)
         .canCheck,
     ).toBe(true);
-    expect(deviceToolVersionsAlert(state, "local", mFallback).canCheck).toBe(false);
+    expect(deviceToolVersionsAlert(state, "local", mSource).canCheck).toBe(false);
     expect(
-      deviceToolVersionsAlert({ ...state, supportsToolInspection: false }, "local", mFallback)
+      deviceToolVersionsAlert({ ...state, supportsToolInspection: false }, "local", mSource)
         .canCheck,
     ).toBe(false);
   });
@@ -58,7 +58,7 @@ describe("deviceToolVersionsAlert", () => {
       ...state,
       hosts: [{ ...state.hosts[0]!, toolInspectionError: "ssh: connection refused" }],
     };
-    expect(deviceToolVersionsAlert(failed, "local", mFallback).message).toContain(
+    expect(deviceToolVersionsAlert(failed, "local", mSource).message).toContain(
       "ssh: connection refused",
     );
   });
@@ -67,7 +67,7 @@ describe("deviceToolVersionsAlert", () => {
     const { message } = deviceToolVersionsAlert(
       state,
       "local",
-      mFallback,
+      mSource,
       Cause.fail(new Error("host unreachable")),
     );
     expect(message.endsWith("\nhost unreachable")).toBe(true);
@@ -76,7 +76,7 @@ describe("deviceToolVersionsAlert", () => {
 
   it("says the connection dropped for an interrupted check", () => {
     expect(
-      deviceToolVersionsAlert(state, "local", mFallback, Cause.interrupt()).message.endsWith(
+      deviceToolVersionsAlert(state, "local", mSource, Cause.interrupt()).message.endsWith(
         "\nThe connection dropped before this finished.",
       ),
     ).toBe(true);
@@ -84,12 +84,9 @@ describe("deviceToolVersionsAlert", () => {
 
   it("says the request failed for a failed check without a message", () => {
     expect(
-      deviceToolVersionsAlert(
-        state,
-        "local",
-        mFallback,
-        Cause.fail(new Error("")),
-      ).message.endsWith("\nThe environment request failed."),
+      deviceToolVersionsAlert(state, "local", mSource, Cause.fail(new Error(""))).message.endsWith(
+        "\nThe environment request failed.",
+      ),
     ).toBe(true);
   });
 
@@ -99,18 +96,18 @@ describe("deviceToolVersionsAlert", () => {
       hosts: [{ ...state.hosts[0]!, toolInspectionError: "ssh: connection refused" }],
     };
     expect(
-      deviceToolVersionsAlert(failed, "local", mFallback).message.endsWith(
+      deviceToolVersionsAlert(failed, "local", mSource).message.endsWith(
         "\nssh: connection refused",
       ),
     ).toBe(true);
   });
 
   it("says once that versions were not checked for a host without versions", () => {
-    const { message } = deviceToolVersionsAlert(state, "local", mFallback);
+    const { message } = deviceToolVersionsAlert(state, "local", mSource);
     expect(message).not.toContain("check versions");
     expect(message.split("have not been checked").length - 1).toBe(1);
     expect(message).toBe(
-      mFallback(deviceToolUpdateOwnership) + "\n\nDevice tool versions have not been checked.\n",
+      mSource(deviceToolUpdateOwnership) + "\n\nDevice tool versions have not been checked.\n",
     );
   });
 
@@ -120,13 +117,13 @@ describe("deviceToolVersionsAlert", () => {
       agent: { installedVersions: ["0.9.0"], requiredVersion: "1.0.0", runningVersion: null },
     };
     const checked = { ...state, hosts: [{ ...state.hosts[0]!, tools }] };
-    const { message } = deviceToolVersionsAlert(checked, "local", mFallback);
+    const { message } = deviceToolVersionsAlert(checked, "local", mSource);
     expect(message).toBe(
-      mFallback(deviceToolUpdateOwnership) +
+      mSource(deviceToolUpdateOwnership) +
         "\n\n" +
-        deviceToolUpdatePolicy(tools, mFallback) +
+        deviceToolUpdatePolicy(tools, mSource) +
         "\n\n" +
-        deviceToolVersionLabels(tools, mFallback).join("\n") +
+        deviceToolVersionLabels(tools, mSource).join("\n") +
         "\n",
     );
   });

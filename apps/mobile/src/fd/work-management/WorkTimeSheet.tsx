@@ -9,7 +9,8 @@ import {
   type WorkWriteOutcome,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   workDurationProblem,
   type WorkItemDetail,
@@ -26,7 +27,6 @@ import { Button } from "../../components/ui/Button";
 import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListRowLayout } from "../../components/ui/ListRowLayout";
 import { ListSection } from "../../components/ui/ListSection";
-import { relativeTime } from "../../lib/time";
 import { uuidv4 } from "../../lib/uuid";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { Field, MenuRow, Rows, WorkSheet } from "./shared";
@@ -333,7 +333,7 @@ export function WorkTimeSheet({
                   <ListRowLayout
                     label={`${workDurationLabel(log.seconds)} · ${
                       log.author?.label ?? gt({ context: "unknown work log author" })`Unknown`
-                    } · ${gt`${{ time: relativeTime(log.startedAt, undefined, m) }} ago`}`}
+                    } · ${formatRelativeTimeLabel(log.startedAt, m)}`}
                     {...(log.note.length === 0 ? {} : { description: log.note })}
                   />
                 </View>

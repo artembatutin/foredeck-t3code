@@ -1,5 +1,6 @@
 import { workMentionMarkdown } from "@t3tools/client-runtime/fd/work-management";
-import type { ComposerContextId, EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ComposerContextId } from "@t3tools/contracts/composerContext";
 import type { WorkPerson } from "@t3tools/contracts/fd/work-management";
 import { formatComposerContextHref } from "@t3tools/shared/composerContextReferences";
 import { useGT } from "gt-react";

@@ -1,9 +1,4 @@
-import {
-  FOREDECK_THEME_ID,
-  FOREDECK_TOKENS,
-  FOREDECK_MOBILE_LIGHT_THEME_COLORS,
-  FOREDECK_MOBILE_DARK_THEME_COLORS,
-} from "@t3tools/shared/fd/appearance";
+import { FOREDECK_THEME_ID, FOREDECK_TOKENS } from "@t3tools/shared/fd/appearance";
 import { MOBILE_THEME_IDS } from "@t3tools/shared/themePalettes";
 
 export { FOREDECK_THEME_ID };
@@ -12,12 +7,6 @@ export { FOREDECK_THEME_ID };
 export const MOBILE_REGISTERED_THEME_IDS = MOBILE_THEME_IDS.filter(
   (themeId) => themeId !== FOREDECK_THEME_ID,
 );
-
-export function getForedeckMobileThemeColors(appearance: "light" | "dark") {
-  return appearance === "dark"
-    ? FOREDECK_MOBILE_DARK_THEME_COLORS
-    : FOREDECK_MOBILE_LIGHT_THEME_COLORS;
-}
 
 /** Existing working/input utilities keep their meaning with Foredeck's restrained tones. */
 export function getForedeckAdaptiveVariables(appearance: "light" | "dark") {

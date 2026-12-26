@@ -1,16 +1,13 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
-import {
-  type ModelSelection,
-  type OrchestrationV2RunStatus,
-  ProjectId,
-  type ProviderOptionDescriptor,
-  ProviderInstanceId,
-  RunId,
-  type ServerProvider,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import {
   FactoryDeliveryId,
   FactoryProjectSettings,
@@ -284,7 +281,7 @@ const makeLayer = (world: World) =>
     Layer.provideMerge(SqlitePersistence.layerMemory),
     Layer.provideMerge(
       Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-        resolveLink: () => undefined,
+        resolveLink: () => Effect.undefined,
       }),
     ),
     Layer.provideMerge(GitVcsDriver.layer),

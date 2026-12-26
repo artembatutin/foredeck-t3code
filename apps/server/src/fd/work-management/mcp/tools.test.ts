@@ -1,5 +1,5 @@
 import { describe, expect, it } from "@effect/vitest";
-import { Tool } from "effect/ai";
+import * as Tool from "effect/ai/Tool";
 
 // Loaded before the MCP modules, as the core toolkit tests do, so their import cycle resolves.
 import "../../../orchestration-v2/ThreadLaunchService.ts";

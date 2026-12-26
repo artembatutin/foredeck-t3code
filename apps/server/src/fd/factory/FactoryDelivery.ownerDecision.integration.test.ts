@@ -1,10 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
-  type RunId,
-  type ThreadId,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { type RunId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 

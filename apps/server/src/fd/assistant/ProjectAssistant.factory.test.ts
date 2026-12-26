@@ -1,11 +1,8 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { assert, describe, it } from "@effect/vitest";
-import {
-  type OrchestrationV2ThreadShell,
-  ProjectId,
-  ProviderInstanceId,
-  RuntimeRequestId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { ProjectId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   FACTORY_PENDING_ACTIONS_MAX,
   FACTORY_PENDING_REASON_MAX,
@@ -24,7 +21,7 @@ import * as Launches from "../../orchestration-v2/ThreadLaunchService.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as Threads from "../../orchestration-v2/ThreadManagementService.ts";
-import { v2PullRequestThread } from "../../orchestration-v2/testkit/pullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../../testkit/PullRequestFixtures.ts";
 import type { Caller } from "../../mcp/threadAccess.ts";
 import * as Sqlite from "../../persistence/Sqlite.ts";
 import * as Projects from "../../project/ProjectService.ts";

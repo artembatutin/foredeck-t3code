@@ -1,4 +1,4 @@
-import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, it, vi } from "vite-plus/test";
@@ -12,7 +12,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };
@@ -64,12 +64,19 @@ const answering = async (
   provided: typeof provider | null = provider,
 ) => {
   vi.useFakeTimers();
+  const page = {
+    activeElement: null,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  };
   vi.stubGlobal("window", {
+    document: page,
     setTimeout: globalThis.setTimeout,
     clearTimeout: globalThis.clearTimeout,
   });
-  vi.stubGlobal("document", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
-  const onToggleOption = vi.fn();
+  vi.stubGlobal("document", page);
+  vi.stubGlobal("Element", function Element() {});
+  const onToggleOption = vi.fn(() => true);
   const onAdvance = vi.fn();
   const onDismiss = vi.fn();
   let renderer: ReactTestRenderer | undefined;

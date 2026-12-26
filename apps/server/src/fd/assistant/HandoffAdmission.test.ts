@@ -1,17 +1,17 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { assert, describe, it } from "@effect/vitest";
 import {
   MessageId,
   NodeId,
-  type OrchestrationV2ThreadShell,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   RuntimeRequestId,
-  type RuntimeMode,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Context from "effect/Context";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
@@ -27,7 +27,7 @@ import type * as AutomaticTurnGate from "../../orchestration-v2/AutomaticTurnGat
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import type { ProjectRow } from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
-import { v2PullRequestThread } from "../../orchestration-v2/testkit/pullRequestFixtures.ts";
+import { v2PullRequestThread } from "../../../testkit/PullRequestFixtures.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as HandoffAdmission from "./HandoffAdmission.ts";
 import * as PortfolioStore from "./PortfolioStore.ts";

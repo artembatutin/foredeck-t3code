@@ -1,8 +1,6 @@
-import {
-  type AuthEnvironmentScope,
-  type AuthSessionId,
-  RpcScopeAuthorization,
-} from "@t3tools/contracts";
+import { type AuthEnvironmentScope } from "@t3tools/contracts/auth";
+import { type AuthSessionId } from "@t3tools/contracts/baseSchemas";
+import { RpcScopeAuthorization } from "@t3tools/contracts/rpc";
 import {
   CODE_QUALITY_WS_METHODS,
   type CodeQualityError,

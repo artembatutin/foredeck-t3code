@@ -1,4 +1,4 @@
-import type { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
+import type { ProjectId, RunId, RuntimeRequestId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_SNAPSHOT_STAGE_RUNS_MAX,
   type FactoryCommand,

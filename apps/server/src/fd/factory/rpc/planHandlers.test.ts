@@ -1,15 +1,10 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { describe, expect, it } from "@effect/vitest";
-import {
-  AuthEnvironmentScope,
-  AuthOrchestrationOperateScope,
-  ProjectId,
-  RpcScopeAuthorization,
-  RunId,
-  ThreadId,
-  WsRpcGroup,
-} from "@t3tools/contracts";
+import { AuthEnvironmentScope, AuthOrchestrationOperateScope } from "@t3tools/contracts/auth";
+import { ProjectId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { RpcScopeAuthorization, WsRpcGroup } from "@t3tools/contracts/rpc";
 import {
   FACTORY_WS_METHODS,
   FactoryDeliveryId,

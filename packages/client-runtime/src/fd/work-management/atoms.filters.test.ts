@@ -1,4 +1,4 @@
-import { EnvironmentId } from "@t3tools/contracts";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   WorkItemId,
   WorkSourceId,
@@ -8,7 +8,8 @@ import {
 import { EnvironmentRegistry } from "../../connection/registry.ts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
 const server = vi.hoisted(() => ({
@@ -18,6 +19,7 @@ const server = vi.hoisted(() => ({
 
 // The RPC boundary returns actual filtered pages. The paging atoms, cache identity and cursor
 // chaining below are the production implementation shared by web and mobile.
+// oxlint-disable-next-line t3code/no-mock-soup-in-tests -- the seam is a module import the atoms own
 vi.mock("../../state/runtime.ts", async (importOriginal) => {
   const original = await importOriginal<typeof import("../../state/runtime.ts")>();
   const { Atom, AsyncResult } = await import("effect/reactivity");

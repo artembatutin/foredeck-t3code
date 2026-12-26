@@ -1,9 +1,6 @@
 import { assert, it } from "@effect/vitest";
-import {
-  ThreadId,
-  type VcsStatusStreamEvent,
-  type VcsStatusSubscriptionInput,
-} from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type VcsStatusStreamEvent, type VcsStatusSubscriptionInput } from "@t3tools/contracts/git";
 import * as Schema from "effect/Schema";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

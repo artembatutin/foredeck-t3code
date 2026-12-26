@@ -1,4 +1,4 @@
-import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
 import type {
   WorkErrorReasonValue,
   WorkItemDetail,

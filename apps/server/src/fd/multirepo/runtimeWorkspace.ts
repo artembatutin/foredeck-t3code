@@ -1,8 +1,6 @@
-import type {
-  OrchestrationV2ProviderCapabilities,
-  RuntimeMode,
-  ThreadWorkspaceBinding,
-} from "@t3tools/contracts";
+import type { OrchestrationV2ProviderCapabilities } from "@t3tools/contracts/orchestrationV2";
+import type { ThreadWorkspaceBinding } from "@t3tools/contracts/project";
+import type { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import * as RepositorySet from "./RepositorySet.ts";

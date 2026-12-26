@@ -1,8 +1,8 @@
-import type { PullRequestInvolvement, PullRequestListEntry } from "@t3tools/contracts";
+import type { PullRequestInvolvement, PullRequestListEntry } from "@t3tools/contracts/pullRequest";
 import { msg } from "gt-react";
 
+import { comparePullRequestsByRecency } from "@t3tools/client-runtime/pull-request-list-merge";
 import {
-  comparePullRequestsByRecency,
   type PullRequestGroup,
   pullRequestEntryViewer,
   type PullRequestViewers,

@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { assert, it } from "@effect/vitest";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
@@ -6,16 +7,17 @@ import {
   MessageId,
   NodeId,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   RunId,
   ThreadId,
-  RepositoryTargetError,
+} from "@t3tools/contracts/baseSchemas";
+import { RepositoryTargetError } from "@t3tools/contracts/fd/multirepo";
+import {
   type OrchestrationV2DomainEvent,
   type OrchestrationV2Run,
-  type ProjectRepository,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/orchestrationV2";
+import { type ProjectRepository } from "@t3tools/contracts/project";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -371,13 +373,21 @@ it.effect("keeps repository snapshots separate through partial failure, restart 
       assert.equal(item.repositoryCheckpoints?.[2]?.status, "ready");
       assert.equal(item.repositoryCheckpoints?.[2]?.baselineStatus, "missing");
       assert.isFalse(item.repositoryCheckpoints?.[2]?.filesAvailable);
-      for (const fromTurnCount of [0, 1])
-        assert.instanceOf(
-          yield* query
-            .getTurnDiff({ threadId, fromTurnCount, toTurnCount: 2, repositoryId: tools.id })
-            .pipe(Effect.flip),
-          CheckpointRefUnavailableError,
-        );
+      assert.instanceOf(
+        yield* query
+          .getTurnDiff({ threadId, fromTurnCount: 0, toTurnCount: 2, repositoryId: tools.id })
+          .pipe(Effect.flip),
+        CheckpointRefUnavailableError,
+      );
+      // Turn 1 has no snapshot of this repository, but turn 2 captured where it started.
+      const recovered = yield* query.getTurnDiff({
+        threadId,
+        fromTurnCount: 1,
+        toTurnCount: 2,
+        repositoryId: tools.id,
+      });
+      assert.include(recovered.diff, `-first ${tools.id}`);
+      assert.include(recovered.diff, `+second ${tools.id}`);
       const serviceDiff = yield* query.getTurnDiff({
         threadId,
         fromTurnCount: 1,

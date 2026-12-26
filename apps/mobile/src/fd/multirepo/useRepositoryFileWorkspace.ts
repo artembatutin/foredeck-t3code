@@ -2,7 +2,7 @@ import {
   repositoryWorkspace,
   resolveRepositoryFileReference,
 } from "@t3tools/client-runtime/fd/multirepo";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useMemo } from "react";
 import { useProject, useThreadShell } from "../../state/entities";
 import { useRepositoryWorkspace } from "./useRepositoryWorkspace";

@@ -1,9 +1,7 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  PullRequestOperationError,
-  type RunId,
-  SourceControlProviderKind,
-} from "@t3tools/contracts";
+import { type RunId } from "@t3tools/contracts/baseSchemas";
+import { PullRequestOperationError } from "@t3tools/contracts/pullRequest";
+import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
 import * as Effect from "effect/Effect";

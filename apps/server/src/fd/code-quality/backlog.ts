@@ -1,4 +1,4 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { CodeQualityIssueStatus } from "@t3tools/contracts/fd/code-quality";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";

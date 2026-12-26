@@ -4,8 +4,9 @@ import {
   RuntimeRequestId,
   ThreadId,
   TurnItemId,
-  type OrchestrationV2ThreadProjection,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
+import { derivePendingThreadRequests } from "@t3tools/client-runtime/state/thread-requests";
 import * as Cause from "effect/Cause";
 import { useLayoutEffect, useRef } from "react";
 import { expect, it, vi } from "vite-plus/test";
@@ -85,6 +86,7 @@ function Probe() {
     environmentId,
     activeThreadId: threadRef.threadId,
     serverProjection: projection,
+    pendingRequests: derivePendingThreadRequests(projection),
     supportsQuestionAttachments: false,
     composerDraftTarget: threadRef,
     setComposerDraftPrompt: () => {},

@@ -1,5 +1,6 @@
-import type { ProviderApprovalOption, RuntimeMode, ServerProvider } from "@t3tools/contracts";
-import { providerRuntimeModeRestriction } from "@t3tools/contracts";
+import type { ProviderApprovalOption, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import { providerRuntimeModeRestriction } from "@t3tools/contracts/server";
+import type { ServerProvider } from "@t3tools/contracts/server";
 
 /**
  * How every surface explains what waits on someone, and what a permission mode covers, so a

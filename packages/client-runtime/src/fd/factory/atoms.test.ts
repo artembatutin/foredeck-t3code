@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@effect/vitest";
-import { EnvironmentId, ProjectId, type ServerConfig, WS_METHODS } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import { WS_METHODS } from "@t3tools/contracts/rpc";
+import { type ServerConfig } from "@t3tools/contracts/server";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,
@@ -13,7 +15,9 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
-import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import * as AtomRegistry from "effect/reactivity/AtomRegistry";
 import { expectTypeOf, vi } from "vite-plus/test";
 
 import {

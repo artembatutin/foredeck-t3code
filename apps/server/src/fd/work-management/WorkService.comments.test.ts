@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { ProjectId } from "@t3tools/contracts";
+import { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { WorkComment, WorkItemId } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
 

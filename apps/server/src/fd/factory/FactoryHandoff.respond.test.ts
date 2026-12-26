@@ -4,10 +4,10 @@ import {
   MessageId,
   type ProviderSessionId,
   type RunId,
-  type RuntimeMode,
   type RuntimeRequestId,
   type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import {
   FACTORY_PENDING_REASON_MAX,
   type FactoryPendingAction,
@@ -63,7 +63,7 @@ import {
 /**
  * Answers to a managed delivery's agents' questions via the authenticated MCP endpoint. A governed
  * caller may only continue a live question of a run counted under its root's slot: one provider
- * response, no message, no run. An answer core would turn into a message (a new turn) is refused
+ * response, no run. An answer core would turn into a message (a new turn) is refused
  * before anything moves. The owner, outside clients and other agents answer as before.
  */
 
@@ -160,7 +160,7 @@ const refusedUnchanged = (
     assert.strictEqual(world.provider.responded.length, responses, label);
   });
 
-/** The live answer continues the run once: one provider response, no message and no run. */
+/** The live answer continues the run once: one provider response and no run. */
 const continuedOnce = (
   world: World,
   answer: (requestId: RuntimeRequestId) => ReturnType<McpCaller["call"]>,
@@ -174,7 +174,12 @@ const continuedOnce = (
     yield* drainOrchestration;
     assert.strictEqual(respondedTo(world, requestId), 1);
     const after = yield* threadProjection(target);
-    assert.strictEqual(after.messages.length, before.messages.length);
+    // The answer is noted in the asking run's history, which starts nothing.
+    const known = new Set(before.messages.map(({ id }) => id));
+    assert.deepStrictEqual(
+      after.messages.filter(({ id }) => !known.has(id)).map(({ id }) => id),
+      [MessageId.make(`async-answer:${requestId}`)],
+    );
     assert.strictEqual(after.runs.length, before.runs.length);
     assert.strictEqual(
       after.runtimeRequests.find((request) => request.id === requestId)?.status,
@@ -567,13 +572,15 @@ describe("answers by a managed delivery's agents", () => {
               );
 
               // The child completes; its message-capable question stays pending, and stays
-              // refused before and after a rebuild, with no answer's message anywhere.
+              // refused before and after a rebuild; only the live answer is anywhere.
               yield* world.provider.endTurn(turnOf(world, child.runId), "completed");
               yield* runReached(child.runId, ended);
               yield* drainOrchestration;
               yield* drainFactory;
               yield* refuse(message, messageText, "completed child");
-              assert.deepStrictEqual(yield* governedMessages(managed.root), []);
+              assert.deepStrictEqual(yield* governedMessages(managed.root), [
+                `async-answer:${live}`,
+              ]);
               yield* world.rebuild(
                 withEndpoint(driver, (rebuilt) =>
                   Effect.gen(function* () {
@@ -591,7 +598,9 @@ describe("answers by a managed delivery's agents", () => {
                       messageText,
                       "rebuilt",
                     );
-                    assert.deepStrictEqual(yield* governedMessages(managed.root), []);
+                    assert.deepStrictEqual(yield* governedMessages(managed.root), [
+                      `async-answer:${live}`,
+                    ]);
                   }),
                 ),
                 { orchestration: true },
@@ -672,7 +681,9 @@ describe("answers by a managed delivery's agents", () => {
                 text.retired,
                 "retired, live",
               );
-              assert.deepStrictEqual(yield* governedMessages(managed.root), []);
+              assert.deepStrictEqual(yield* governedMessages(managed.root), [
+                `async-answer:${live}`,
+              ]);
             }),
           ),
         { handoff: {}, automaticTurnGate: true },

@@ -19,14 +19,12 @@ import {
   reviewScopeFieldLabel,
   reviewStartAvailability,
 } from "@t3tools/client-runtime/fd/assistant";
+import { type EnvironmentId, type ProjectId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   ASSISTANT_TITLE_MAX,
   type AssistantReviewKind,
   type AssistantReviewSnapshot,
-  type EnvironmentId,
-  type ProjectId,
-  type ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fd/assistant";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import {
   StackActions,
@@ -34,7 +32,7 @@ import {
   useNavigation,
   usePreventRemove,
 } from "@react-navigation/native";
-import { msg, T, useGT, useMessages, type Msg } from "gt-react-native";
+import { msg, T, useGT, useMessages, type Msg, mSource as m } from "gt-react-native";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { View } from "react-native";
 
@@ -47,7 +45,6 @@ import { ListActionRow } from "../../components/ui/ListActionRow";
 import { ListChoiceRow } from "../../components/ui/ListChoiceRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { Notice } from "../../components/ui/Notice";
-import { m } from "../../i18n/messages";
 import { uuidv4 } from "../../lib/uuid";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { AssistantPage, FactRow, TextRows } from "./parts";

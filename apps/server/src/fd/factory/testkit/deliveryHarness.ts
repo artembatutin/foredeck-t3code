@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert } from "@effect/vitest";
@@ -7,34 +8,44 @@ import {
   AuthSettingsWriteScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
+} from "@t3tools/contracts/auth";
+import {
   CommandId,
-  type GitRunStackedActionInput,
-  type GitRunStackedActionResult,
-  type PullRequestDetail,
-  type PullRequestListResult,
-  type PullRequestState,
   MessageId,
   NodeId,
-  type OrchestrationV2ProviderThread,
-  type OrchestrationV2ProviderTurn,
-  type OrchestrationV2RunStatus,
   ProjectId,
-  ProviderDriverKind,
-  ProviderInstanceId,
   ProviderThreadId,
   ProviderTurnId,
   type RunId,
   RuntimeRequestId,
-  SourceControlProviderError,
-  SourceControlProviderKind,
   TurnItemId,
-  type ProviderRequestKind,
-  type RuntimeMode,
+  type ThreadId,
+} from "@t3tools/contracts/baseSchemas";
+import {
+  type GitRunStackedActionInput,
+  type GitRunStackedActionResult,
+  type VcsRemoveWorktreeInput,
+} from "@t3tools/contracts/git";
+import {
+  type OrchestrationV2ProviderThread,
+  type OrchestrationV2ProviderTurn,
+  type OrchestrationV2RunStatus,
+} from "@t3tools/contracts/orchestrationV2";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ProviderRequestKind, type RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import {
+  type PullRequestDetail,
+  type PullRequestListResult,
+  type PullRequestState,
+} from "@t3tools/contracts/pullRequest";
+import {
   type ServerProvider,
   type ServerProviderRuntimeModeRestriction,
-  type ThreadId,
-  type VcsRemoveWorktreeInput,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/server";
+import {
+  SourceControlProviderError,
+  SourceControlProviderKind,
+} from "@t3tools/contracts/sourceControl";
 import {
   type FactoryCleanupSettings,
   type FactoryCommand,
@@ -53,7 +64,8 @@ import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Exit from "effect/Exit";
 import * as FileSystem from "effect/FileSystem";
-import { FetchHttpClient, HttpClient } from "effect/http";
+import * as FetchHttpClient from "effect/http/FetchHttpClient";
+import * as HttpClient from "effect/http/HttpClient";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
@@ -61,7 +73,7 @@ import * as Queue from "effect/Queue";
 import * as Schema from "effect/Schema";
 import * as Scope from "effect/Scope";
 import * as Stream from "effect/Stream";
-import type { ChildProcess } from "effect/process";
+import type * as ChildProcess from "effect/process/ChildProcess";
 import { git } from "./gitCommand.ts";
 
 import * as ServerSecretStore from "../../../auth/ServerSecretStore.ts";
@@ -69,8 +81,9 @@ import * as CheckpointStore from "../../../checkpointing/CheckpointStore.ts";
 import * as ServerConfig from "../../../config.ts";
 import * as GitManager from "../../../git/GitManager.ts";
 import * as GitWorkflow from "../../../git/GitWorkflowService.ts";
-import { CodexProviderCapabilitiesV2 } from "../../../orchestration-v2/Adapters/CodexAdapterV2.ts";
+import { CodexProviderCapabilities } from "../../../orchestration-v2/Adapters/CodexAdapterSupport.ts";
 import * as AutomaticTurnGate from "../../../orchestration-v2/AutomaticTurnGate.ts";
+import * as BackgroundCompactionService from "../../../orchestration-v2/BackgroundCompactionService.ts";
 import * as CommandReceiptStore from "../../../orchestration-v2/CommandReceiptStore.ts";
 import * as DelegatedTaskQuestionReactor from "../../../orchestration-v2/DelegatedTaskQuestionReactor.ts";
 import * as EffectOutbox from "../../../orchestration-v2/EffectOutbox.ts";
@@ -83,7 +96,7 @@ import * as ProjectStore from "../../../orchestration-v2/ProjectStore.ts";
 import * as ProviderAdapterRegistry from "../../../orchestration-v2/ProviderAdapterRegistry.ts";
 import * as ProviderRuntimeRecoveryService from "../../../orchestration-v2/ProviderRuntimeRecoveryService.ts";
 import * as RuntimePolicy from "../../../orchestration-v2/RuntimePolicy.ts";
-import * as ProviderReplayHarness from "../../../orchestration-v2/testkit/ProviderReplayHarness.ts";
+import * as ProviderReplayHarness from "../../../../testkit/ProviderReplayHarness.ts";
 import * as ThreadLaunch from "../../../orchestration-v2/ThreadLaunchService.ts";
 import * as ThreadManagement from "../../../orchestration-v2/ThreadManagementService.ts";
 import * as SqlitePersistence from "../../../persistence/Sqlite.ts";
@@ -104,6 +117,7 @@ import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ProviderRegistryMock from "../../../provider/testUtils/providerRegistryMock.ts";
 import * as ServerActivation from "../../../serverActivation.ts";
 import * as ServerSettings from "../../../serverSettings.ts";
+import * as AgentSourceControlEnvironment from "../../../sourceControl/AgentSourceControlEnvironment.ts";
 import * as ServerSourceControlHost from "../../../sourceControl/ServerSourceControlHost.ts";
 import * as SourceControlProviderRegistry from "../../../sourceControl/SourceControlProviderRegistry.ts";
 import * as TerminalManager from "../../../terminal/Manager.ts";
@@ -190,10 +204,10 @@ export const verifyCommands = {
 export const makeFakeProvider = Effect.sync(() => {
   // A provider session owns its stream. Sharing one queue lets another live session consume
   // this turn's terminal event, leaving its actual run waiting forever.
-  const turnEvents = new Map<RunId, Queue.Queue<ProviderAdapter.ProviderAdapterV2Event>>();
+  const turnEvents = new Map<RunId, Queue.Queue<ProviderAdapter.ProviderAdapterEvent>>();
   const emit = (
-    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
-    event: ProviderAdapter.ProviderAdapterV2Event,
+    turn: ProviderAdapter.ProviderAdapterTurnInput,
+    event: ProviderAdapter.ProviderAdapterEvent,
   ) =>
     Effect.suspend(() => {
       const events = turnEvents.get(turn.runId);
@@ -201,19 +215,19 @@ export const makeFakeProvider = Effect.sync(() => {
         ? Effect.die(`No provider session started run ${turn.runId}.`)
         : Queue.offer(events, event);
     });
-  const started: Array<ProviderAdapter.ProviderAdapterV2TurnInput> = [];
-  const interrupted: Array<ProviderAdapter.ProviderAdapterV2InterruptInput> = [];
-  const responded: Array<ProviderAdapter.ProviderAdapterV2RuntimeRequestResponseInput> = [];
+  const started: Array<ProviderAdapter.ProviderAdapterTurnInput> = [];
+  const interrupted: Array<ProviderAdapter.ProviderAdapterInterruptInput> = [];
+  const responded: Array<ProviderAdapter.ProviderAdapterRuntimeRequestResponseInput> = [];
   const threadLoads: {
-    before?: (() => Effect.Effect<void, ProviderAdapter.ProviderAdapterV2Error>) | undefined;
-    ensure?: ProviderAdapter.ProviderAdapterV2SessionRuntime["ensureThread"];
-    resume?: ProviderAdapter.ProviderAdapterV2SessionRuntime["resumeThread"];
-    snapshot?: ProviderAdapter.ProviderAdapterV2SessionRuntime["readThreadSnapshot"];
+    before?: (() => Effect.Effect<void, ProviderAdapter.ProviderAdapterError>) | undefined;
+    ensure?: ProviderAdapter.ProviderAdapterSessionRuntime["ensureThread"];
+    resume?: ProviderAdapter.ProviderAdapterSessionRuntime["resumeThread"];
+    snapshot?: ProviderAdapter.ProviderAdapterSessionRuntime["readThreadSnapshot"];
   } = {};
-  const providerTurnId = (turn: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+  const providerTurnId = (turn: ProviderAdapter.ProviderAdapterTurnInput) =>
     ProviderTurnId.make(`provider-turn:${turn.attemptId}`);
   const providerTurn = (
-    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+    turn: ProviderAdapter.ProviderAdapterTurnInput,
     status: "running" | "completed" | "failed" | "cancelled",
     at: DateTime.Utc,
   ) => ({
@@ -228,14 +242,14 @@ export const makeFakeProvider = Effect.sync(() => {
     completedAt: status === "running" ? null : at,
   });
 
-  const adapter: ProviderAdapter.ProviderAdapterV2["Service"] = {
+  const adapter: ProviderAdapter.ProviderAdapter["Service"] = {
     instanceId,
     driver,
-    getCapabilities: () => Effect.succeed(CodexProviderCapabilitiesV2),
+    getCapabilities: () => Effect.succeed(CodexProviderCapabilities),
     planSelectionTransition: () => Effect.succeed({ type: "apply_on_next_turn" }),
     openSession: (input) =>
       Effect.gen(function* () {
-        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+        const events = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
         const now = yield* DateTime.now;
         const { cwd } = input.runtimePolicy;
         if (cwd === null) return yield* Effect.die("A Factory thread runs in its worktree.");
@@ -250,7 +264,7 @@ export const makeFakeProvider = Effect.sync(() => {
             status: "ready",
             cwd,
             model: modelSelection.model,
-            capabilities: CodexProviderCapabilitiesV2,
+            capabilities: CodexProviderCapabilities,
             createdAt: now,
             updatedAt: now,
             lastError: null,
@@ -271,7 +285,7 @@ export const makeFakeProvider = Effect.sync(() => {
                       ownerNodeId: null,
                       nativeThreadRef: {
                         driver,
-                        nativeId: `native:${ensureInput.threadId}`,
+                        nativeId: `/native/${ensureInput.threadId}`,
                         strength: "strong",
                       },
                       nativeConversationHeadRef: null,
@@ -320,7 +334,7 @@ export const makeFakeProvider = Effect.sync(() => {
 
   /** Ends the turn the way a provider reports it: the turn's last update, then its terminal. */
   const endTurn = (
-    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+    turn: ProviderAdapter.ProviderAdapterTurnInput,
     status: "completed" | "failed" | "cancelled",
   ) =>
     Effect.gen(function* () {
@@ -362,7 +376,7 @@ export const makeFakeProvider = Effect.sync(() => {
    * run's own turn, so they never collide with a later run's.
    */
   const reportTurns = (
-    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+    turn: ProviderAdapter.ProviderAdapterTurnInput,
     usages: ReadonlyArray<Pick<OrchestrationV2ProviderTurn, "tokenUsage" | "turnTokenUsage">>,
   ) =>
     Effect.forEach(
@@ -385,7 +399,7 @@ export const makeFakeProvider = Effect.sync(() => {
     );
 
   /** Posts the turn's final assistant message, as a provider does before the turn ends. */
-  const say = (turn: ProviderAdapter.ProviderAdapterV2TurnInput, text: string) =>
+  const say = (turn: ProviderAdapter.ProviderAdapterTurnInput, text: string) =>
     Effect.gen(function* () {
       const now = yield* DateTime.now;
       yield* emit(turn, {
@@ -412,7 +426,7 @@ export const makeFakeProvider = Effect.sync(() => {
    * Starts a command in the turn that goes on running in the background, as a dev server does:
    * its run can end while the command still runs.
    */
-  const startCommand = (turn: ProviderAdapter.ProviderAdapterV2TurnInput, input: string) =>
+  const startCommand = (turn: ProviderAdapter.ProviderAdapterTurnInput, input: string) =>
     Effect.gen(function* () {
       const now = yield* DateTime.now;
       const id = `command:${turn.attemptId}`;
@@ -445,7 +459,7 @@ export const makeFakeProvider = Effect.sync(() => {
    * works, which it can go on doing after the turn ends, and then `completed`.
    */
   const reportSubagent = (
-    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+    turn: ProviderAdapter.ProviderAdapterTurnInput,
     status: "running" | "completed",
   ) =>
     Effect.gen(function* () {
@@ -487,7 +501,7 @@ export const makeFakeProvider = Effect.sync(() => {
    * the provider waits for the answer in this turn, `message` for one answered with a new message.
    * Returns the request.
    */
-  const ask = (turn: ProviderAdapter.ProviderAdapterV2TurnInput, mode: "live" | "message") =>
+  const ask = (turn: ProviderAdapter.ProviderAdapterTurnInput, mode: "live" | "message") =>
     Effect.gen(function* () {
       questions += 1;
       const now = yield* DateTime.now;
@@ -563,7 +577,7 @@ export const makeFakeProvider = Effect.sync(() => {
 
   /** Asks the owner to approve one action during the turn, as a provider's approval request. */
   const askApproval = (
-    turn: ProviderAdapter.ProviderAdapterV2TurnInput,
+    turn: ProviderAdapter.ProviderAdapterTurnInput,
     requestKind: ProviderRequestKind,
     prompt: string,
     reason?: string,
@@ -874,9 +888,9 @@ const gitWorkflow = GitWorkflow.layer.pipe(
           noSetupScript,
           ProviderRegistryMock.layer(),
           // Only draft pull request actions reach it, which worktree creation never takes.
-          Layer.mock(PullRequestService.PullRequestService)({}),
+          Layer.mock(PullRequestService.PullRequestService)({ pollsChecks: () => false }),
           Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-            resolveLink: () => undefined,
+            resolveLink: () => Effect.undefined,
             // No host provider: the worktree records no branch base with one.
             resolve: ({ cwd }) =>
               Effect.fail(
@@ -1054,6 +1068,7 @@ const fakeSavedPullRequests = (hosted: HostedPullRequests) =>
   Layer.unwrap(
     Effect.map(GitVcsDriver.GitVcsDriver, (git) =>
       Layer.mock(PullRequestService.PullRequestService)({
+        pollsChecks: () => false,
         invalidate: () => Effect.void,
         servesProject: () => Effect.succeed(true),
         list: () =>
@@ -1422,7 +1437,7 @@ const observedGate = (observe: GateConsults) =>
  * With `on`, the server's one installable automatic turn gate beneath its runtime, so core's
  * producers (restart continuations, native wakes, delegated completions) consult Factory's gate,
  * plus the continuation request queue the adapters and worker share. Otherwise Factory installs
- * its gate nowhere.
+ * its gate nowhere and those producers run ungated.
  */
 const automaticTurnGate = (
   on: boolean,
@@ -1464,6 +1479,7 @@ const coreLayer = (input: ServerInput) => {
     // No project here tracks folders or is in a task folder, so nothing reaches Git.
     Layer.provide(Layer.mock(GitVcsDriver.GitVcsDriver)({})),
     Layer.provide(providerInstances(input.supportedRuntimeModes, input.hostPolicy)),
+    Layer.provide(AgentSourceControlEnvironment.layerNone),
     Layer.provide(ProjectStore.layer),
     Layer.provide(database),
     Layer.provide(ServerSettings.layerTest()),
@@ -1484,12 +1500,12 @@ const coreLayer = (input: ServerInput) => {
       // sent on a delivery's thread after Factory removed its worktree finds it recreated.
       worktreesDir: input.worktreesDir,
       turnStartWorkspace: Layer.mergeAll(
+        BackgroundCompactionService.layer,
         projectService,
         gitWorkflow,
         noTaskFolders,
         hookedSetupScripts(input.setupScripts),
       ).pipe(Layer.orDie),
-      runContinuationWorker: input.automaticTurnGate,
     },
   );
   return recordingWork(input.commentCalls, input.wrapWork, input.githubApi, input.workHost).pipe(

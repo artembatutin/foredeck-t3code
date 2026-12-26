@@ -25,7 +25,7 @@ type CountedFamily = Exclude<WorkStatusFamily, "progress">;
  * How many statuses of one family in a workflow draw apart: the first plainly, the next ones with
  * one, two or three dots. Later ones of that family draw the last of these again.
  */
-export const WORK_STATUS_FAMILY_MARKS = 4;
+const WORK_STATUS_FAMILY_MARKS = 4;
 
 /**
  * A status's mark: its family alone, its family and which later status of it (`draft-2`), or

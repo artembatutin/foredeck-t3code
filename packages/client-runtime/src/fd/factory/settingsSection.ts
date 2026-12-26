@@ -7,15 +7,14 @@ import {
   factorySettingsDraftChanged,
   factorySettingsFromDraft,
 } from "./settingsDraft.ts";
+import { type EnvironmentId, type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import {
-  type EnvironmentId,
-  type ModelSelection,
-  type ProjectId,
-  type ProviderOptionDescriptor,
   resolveProjectProviderInstanceEnabled,
-  type ServerProvider,
   type ServerSettings,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/settings";
 import {
   type FactoryCommandDiscovery,
   type FactoryCommandProposal,
@@ -25,7 +24,7 @@ import {
   type FactorySettingsSetInput,
   factoryMainCheckCommand,
 } from "@t3tools/contracts/fd/factory";
-import { mFallback, msg, plural, part } from "gt-i18n";
+import { mSource, msg, plural, part } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { resolveProviderInstanceDisplayName } from "../../state/providerInstanceDisplay.ts";
@@ -156,7 +155,7 @@ const roleValue = (instanceId: string, model: string) => JSON.stringify([instanc
 export function factoryRoleChoice(
   providers: ReadonlyArray<ServerProvider>,
   stored: ModelSelection | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryRoleChoice {
   const entries = deriveProviderInstanceEntries(providers);
   const offered = entries.filter((entry) => entry.enabled && entry.isAvailable);
@@ -205,7 +204,7 @@ export function factoryRoleChoice(
 export const factoryOtherModelChoices = (
   providers: ReadonlyArray<ServerProvider>,
   limited: { readonly instanceId: string; readonly model: string },
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<FactoryRoleOption & { readonly selection: ModelSelection }> =>
   factoryRoleChoice(providers, null, resolve).options.flatMap((option) =>
     option.selection === null ||
@@ -218,7 +217,7 @@ export const factoryOtherModelChoices = (
 export const factoryReviewerModelChoice = (
   providers: ReadonlyArray<ServerProvider>,
   stored: ModelSelection | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryRoleChoice => {
   const choice = factoryRoleChoice(providers, stored, resolve);
   return {
@@ -252,7 +251,7 @@ export const factoryRoleDroppedOptionsText = (
   providers: ReadonlyArray<ServerProvider>,
   draft: FactorySettingsDraft,
   role: FactoryRoleName,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   const dropped = draft.droppedRoleOptions[role] ?? [];
   if (dropped.length === 0) return undefined;
@@ -294,7 +293,7 @@ export const factoryFieldProposals = (
  */
 export const factorySetupPlaceholder = (
   discovery: FactoryCommandDiscovery | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   const setup = discovery?.defaultSetup ?? null;
   if (setup === null) return undefined;
@@ -309,7 +308,7 @@ export const factorySetupPlaceholder = (
 /** What an empty main check field runs: the verify command as the form holds it, if any. */
 export const factoryMainCheckPlaceholder = (
   verify: FactoryCommandDraft,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   if (verify.executable.length === 0 && verify.args.length === 0) return undefined;
   const command = factoryCommandLine(verify);
@@ -323,7 +322,7 @@ export const factoryMainCheckPlaceholder = (
 /** The setup field's help: what it does, and what leaving it empty runs when that is something. */
 export const factorySetupHelp = (
   discovery: FactoryCommandDiscovery | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string =>
   (discovery?.defaultSetup ?? null) === null
     ? resolve(msg("Runs before each author starts."))
@@ -336,7 +335,7 @@ export const factorySetupHelp = (
 /** What the owner should know of how discovery read the checkout; undefined when nothing. */
 export const factoryDiscoveryNote = (
   discovery: FactoryCommandDiscovery | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ) => {
   if (discovery === null) return undefined;
   const notes: Array<string> = [];
@@ -378,7 +377,7 @@ export const factoryMainCheckText = (
   last: FactoryMainCheckResult | null,
   when: (at: string) => string,
   held: boolean,
-  resolve: M = mFallback,
+  resolve: M = mSource,
   running: FactoryMainCheckRunning | null = null,
 ): string => {
   if (running !== null) {

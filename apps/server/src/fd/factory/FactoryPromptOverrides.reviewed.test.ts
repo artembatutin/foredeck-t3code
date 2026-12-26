@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import type { RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
 import type {
   FactoryDeliveryId,
   FactoryPromptName,

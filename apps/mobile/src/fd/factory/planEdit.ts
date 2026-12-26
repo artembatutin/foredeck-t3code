@@ -1,3 +1,4 @@
+import { mSource as m } from "gt-react-native";
 import {
   type FactoryPlanDestination,
   type FactoryPlanDraft,
@@ -15,7 +16,6 @@ import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import type { FactoryPlan } from "@t3tools/contracts/fd/factory";
 import * as Equal from "effect/Equal";
 
-import { m } from "../../i18n/messages";
 import { factoryCommandError } from "./itemSection";
 
 /**

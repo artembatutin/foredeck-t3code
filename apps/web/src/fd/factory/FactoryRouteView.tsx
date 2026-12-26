@@ -16,7 +16,7 @@ import {
 } from "@t3tools/client-runtime/environment";
 import { workAssigneeSuggestions } from "@t3tools/client-runtime/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   parseWorkItemRefString,
   type WorkItemRef,
@@ -36,7 +36,7 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { useProjects } from "../../state/entities";
 import { useEnvironments } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
-import { formatRelativeTimeLabel } from "../../timestampFormat";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
 import { cn } from "../../lib/utils";
 import { type FdListColumn, FdListColumnsMenu, FdListTable } from "../list-rows";
 import { useFdEscapeClosesPanel, useFdListKeys } from "../list-keys";
@@ -597,7 +597,7 @@ function MainCheckHoldNotice({
       ? null
       : factoryMainCheckText(
           null,
-          (at) => formatRelativeTimeLabel(at, undefined, messages),
+          (at) => formatRelativeTimeLabel(at, messages),
           false,
           messages,
           runningCheck,

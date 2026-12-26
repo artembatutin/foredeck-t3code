@@ -1,10 +1,11 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { describe, expect, it } from "@effect/vitest";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";
 import * as Fiber from "effect/Fiber";
 import * as Layer from "effect/Layer";
 import * as Runtime from "@t3tools/provider-acp/server/AcpSessionRuntime";
-import type { AcpAdapterV2ExtensionContext } from "@t3tools/provider-acp/server/adapter";
+import type { AcpAdapterExtensionContext } from "@t3tools/provider-acp/server/adapter";
 import { devinCompaction } from "./compaction.ts";
 
 describe("native compaction completion", () => {
@@ -28,7 +29,7 @@ describe("native compaction completion", () => {
       const runtime = yield* Effect.service(Runtime.AcpSessionRuntime).pipe(
         Effect.provide(services),
       );
-      const context: AcpAdapterV2ExtensionContext = {
+      const context: AcpAdapterExtensionContext = {
         reportUsage: () => Effect.die("unused"),
         runtime,
         reportCompaction: (notice) =>
@@ -39,10 +40,6 @@ describe("native compaction completion", () => {
         markSessionCompacted: () => Effect.die("unused"),
         reportForegroundWork: () => Effect.die("unused"),
         finishSubagent: () => Effect.die("unused"),
-        applyBackgroundTaskMutation: () => Effect.die("unused"),
-        requestUserInput: () => Effect.die("unused"),
-        captureProposedPlan: () => Effect.die("unused"),
-        lastProposedPlanMarkdown: Effect.die("unused"),
       };
       yield* devinCompaction.registerExtensions!(context);
       const fiber = yield* devinCompaction.runPrompt!(runtime, "s", [

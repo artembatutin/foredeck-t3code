@@ -1,6 +1,4 @@
-import { msg } from "gt-react-native";
-
-import { m } from "../../i18n/messages";
+import { msg, mSource as m } from "gt-react-native";
 
 /** Foredeck asks no release source about T3 Code versions; it is updated by reinstalling. */
 export function environmentUpdatesNotice() {

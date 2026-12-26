@@ -1,4 +1,5 @@
-import type { RepositoryTarget, ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { RepositoryTarget } from "@t3tools/contracts/fd/multirepo";
 import * as Option from "effect/Option";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";

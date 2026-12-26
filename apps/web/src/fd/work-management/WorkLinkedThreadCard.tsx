@@ -1,5 +1,5 @@
 import { threadChipCopyTarget } from "@t3tools/client-runtime/thread-reference";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { EllipsisIcon, LinkIcon, MessageSquareIcon, UnlinkIcon } from "lucide-react";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";
@@ -9,6 +9,7 @@ import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../../components/ui/menu
 import { configuredHostedAppUrl } from "../../hostedPairing";
 import { copyThreadReference } from "../../lib/copyThreadReference";
 import { FdCard } from "../list-rows";
+import { menuPointRect } from "../menu-point";
 
 interface LinkedThread {
   readonly threadRef: ScopedThreadRef;
@@ -86,10 +87,7 @@ export function WorkLinkedThreadCard({
 }) {
   const [open, setOpen] = useState(false);
   const [point, setPoint] = useState<{ x: number; y: number } | null>(null);
-  const anchor =
-    point === null
-      ? undefined
-      : { getBoundingClientRect: () => new DOMRect(point.x, point.y, 0, 0) };
+  const anchor = point === null ? undefined : { getBoundingClientRect: () => menuPointRect(point) };
   return (
     <FdCard
       onContextMenu={(event) => {

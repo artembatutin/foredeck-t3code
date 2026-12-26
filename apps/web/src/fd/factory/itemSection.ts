@@ -1,3 +1,4 @@
+import { mSource } from "gt-react";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import {
   cancelConfirmationTarget as deliveryCancelTarget,
@@ -8,7 +9,7 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { buildThreadRouteParams } from "../../threadRoutes";
 
 export type {
@@ -24,7 +25,7 @@ export { factoryMergeReference } from "@t3tools/client-runtime/fd/factory";
  */
 export function factoryItemSection(
   input: Parameters<typeof sharedItemSection>[0],
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): FactoryItemSectionView | null {
   const section = sharedItemSection(input, resolve);
   if (section === null) return null;

@@ -1,14 +1,13 @@
 import { useAtomValue } from "@effect/atom-react";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { CodeQualityIssue, CodeQualityTriageAction } from "@t3tools/contracts/fd/code-quality";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, mSource, T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
 
 import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
-import { m } from "../../i18n/messages";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { type CodeQualityLineGroup, coverageLabel, impactLabel } from "./annotations.logic";
 import { codeQualityCommands } from "./state";
@@ -31,7 +30,7 @@ const failureText = (result: {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : m(msg("The SonarQube request failed."));
+    : mSource(msg("The SonarQube request failed."));
 };
 
 /**

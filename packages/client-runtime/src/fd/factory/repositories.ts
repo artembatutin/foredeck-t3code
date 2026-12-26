@@ -1,5 +1,5 @@
 import type { FactoryDelivery } from "@t3tools/contracts/fd/factory";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { factoryBranchCleanupLine } from "./branchCleanup.ts";
@@ -54,7 +54,7 @@ const pullRequestOf = (pullRequest: FactoryDelivery["pullRequest"]) =>
 export const factoryDeliveryRepositories = (
   delivery: Pick<FactoryDelivery, "repositories" | "pullRequest" | "branchCleanup">,
   mergeOrder: ReadonlyArray<string> = [],
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ReadonlyArray<FactoryRepositoryRow> => {
   if (delivery.repositories === undefined) {
     return [
@@ -107,7 +107,7 @@ export const factoryRepositoriesInMergeOrder = (
  */
 export const factoryRepositoriesLine = (
   rows: ReadonlyArray<FactoryRepositoryRow>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | undefined => {
   if (rows.length < 2) return undefined;
   const names = (state: FactoryRepositoryState) =>
@@ -150,7 +150,7 @@ export const factoryRepositoryMergeStop = (
 export const factoryRepositoryStateLabel = (
   row: FactoryRepositoryRow,
   stop: ReturnType<typeof factoryRepositoryMergeStop>,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   if (stop?.failed === row.key) {
     return resolve(msg({ context: "a pull request Factory tried to merge" })`Did not merge`);

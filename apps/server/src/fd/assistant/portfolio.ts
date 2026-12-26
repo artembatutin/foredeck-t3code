@@ -1,17 +1,15 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a synchronous hash keeps this module pure.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous hash keeps this module pure.
 import * as NodeCrypto from "node:crypto";
 
+import { IsoDateTime, ProjectId, TrimmedNonEmptyString } from "@t3tools/contracts/baseSchemas";
 import {
   ASSISTANT_TITLE_MAX,
   AssistantBriefAuthorizer,
   AssistantBriefTitle,
-  IsoDateTime,
-  ProjectId,
-  TrimmedNonEmptyString,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/fd/assistant";
 import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
-import type { Mutable } from "effect/Types";
+import type * as Types from "effect/Types";
 
 /** Lower ranks run first. A brief without a priority is unranked and sorts last. */
 const Priority = Schema.Struct({
@@ -163,7 +161,7 @@ export function reviseBrief(
   };
   const { patch } = input;
   const changes: Array<BriefChange> = [];
-  const next: Mutable<ProjectBrief> = { ...base };
+  const next: Types.Mutable<ProjectBrief> = { ...base };
 
   const title = patch.title?.trim();
   if (title !== undefined && title !== (base.title ?? "")) {

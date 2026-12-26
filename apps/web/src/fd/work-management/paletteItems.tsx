@@ -5,7 +5,7 @@ import {
   workItemStatus,
   workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type WorkItemSummary,
   type WorkWorkflowStatus,
@@ -13,14 +13,15 @@ import {
 } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { msg } from "gt-react";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { msg, mSource } from "gt-react";
 import { SearchIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import type { CommandPaletteGroup } from "../../components/CommandPalette.logic";
 import { ITEM_ICON_CLASS } from "../../components/CommandPalette.logic";
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 import { WorkStatusMark } from "./shared";
 import { workEnvironment, workSupportAtom } from "./state";
 import { WORK_SEARCH_DEBOUNCE_MS } from "./useWorkSearchInput";
@@ -146,7 +147,7 @@ function workPaletteItemGroup(input: {
         <WorkStatusMark
           status={workItemStatus(item)}
           workflow={workflow}
-          label={item.nativeStatus?.name ?? m(WORK_STATUS_LABELS[item.status])}
+          label={item.nativeStatus?.name ?? mSource(WORK_STATUS_LABELS[item.status])}
           className={ITEM_ICON_CLASS}
         />
       ),
@@ -200,14 +201,14 @@ export function useWorkPaletteItems(
   const navigate = useNavigate();
   const projects = useWorkProjects();
   const typed = enabled ? query.trim() : "";
+  const searchable = typed.length >= WORK_PALETTE_MIN_QUERY && projects.length > 0;
   const [term, setTerm] = useState("");
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- debounce timer so typing reads Work once it pauses
   useEffect(() => {
-    if (typed.length < WORK_PALETTE_MIN_QUERY) return;
+    if (!searchable) return;
     const timer = setTimeout(() => setTerm(typed), WORK_SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [typed]);
-  const searchable = typed.length >= WORK_PALETTE_MIN_QUERY && projects.length > 0;
+  }, [searchable, typed]);
   const searched = searchable && term === typed;
   const search = useAtomValue(
     searched
@@ -224,7 +225,7 @@ export function useWorkPaletteItems(
       : NO_MATCHES,
   );
   const matches = searched ? search.matches : [];
-  const resolveMessage = resolve ?? m;
+  const resolveMessage = resolve ?? mSource;
   const open = async (project: PaletteProject, item: WorkItemSummary) => {
     await navigate({
       to: "/work",

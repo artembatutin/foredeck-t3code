@@ -5,7 +5,7 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { CodeQualityConnectionState } from "@t3tools/contracts/fd/code-quality";
-import { msg, T, useGT } from "gt-react";
+import { msg, mSource, T, useGT } from "gt-react";
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
 import { type ReactNode, useRef, useState } from "react";
 
@@ -15,7 +15,6 @@ import { Alert, AlertDescription } from "../../components/ui/alert";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Switch } from "../../components/ui/switch";
-import { m } from "../../i18n/messages";
 import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -33,7 +32,7 @@ const failureText = (result: {
   const error = squashAtomCommandFailure(result);
   return error instanceof Error && error.message.trim().length > 0
     ? error.message
-    : m(msg("The SonarQube request failed."));
+    : mSource(msg("The SonarQube request failed."));
 };
 
 function Field({

@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";

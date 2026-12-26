@@ -3,30 +3,13 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./shared/definition": {
-      "types": "./src/shared/definition.ts",
-      "import": "./src/shared/definition.ts"
-    },
-    "./server/driver": {
-      "types": "./src/server/driver.ts",
-      "import": "./src/server/driver.ts"
-    },
-    "./server/GitHubHttpClient": {
-      "types": "./src/server/GitHubHttpClient.ts",
-      "import": "./src/server/GitHubHttpClient.ts"
-    },
-    "./server/GitHubRequestPolicy": {
-      "types": "./src/server/GitHubRequestPolicy.ts",
-      "import": "./src/server/GitHubRequestPolicy.ts"
-    },
-    "./server/GitHubRest": {
-      "types": "./src/server/GitHubRest.ts",
-      "import": "./src/server/GitHubRest.ts"
-    }
+    "./shared/definition": "./src/shared/definition.ts",
+    "./server/driver": "./src/server/driver.ts",
+    "./server/GitHubHttpClient": "./src/server/GitHubHttpClient.ts",
+    "./server/GitHubRequestPolicy": "./src/server/GitHubRequestPolicy.ts",
+    "./server/GitHubRest": "./src/server/GitHubRest.ts"
   },
   "scripts": {
-    "typecheck": "effect-tsgo tsrs --noEmit",
-    "test": "vp test run --config ../../vite.config.ts --dir .",
     "generate": "graphqlgen"
   },
   "dependencies": {

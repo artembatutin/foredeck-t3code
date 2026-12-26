@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { CommandId, MessageId, type RunId, ThreadId } from "@t3tools/contracts";
+import { CommandId, MessageId, type RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Deferred from "effect/Deferred";
 import * as Effect from "effect/Effect";

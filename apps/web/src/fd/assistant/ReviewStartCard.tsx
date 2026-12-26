@@ -1,10 +1,5 @@
-import type {
-  AssistantReviewKind,
-  AssistantReviewSnapshot,
-  EnvironmentId,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { AssistantReviewKind, AssistantReviewSnapshot } from "@t3tools/contracts/fd/assistant";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import { useAtomValue } from "@effect/atom-react";
 import { T, useGT, useMessages } from "gt-react";

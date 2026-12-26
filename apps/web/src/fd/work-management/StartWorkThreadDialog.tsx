@@ -16,7 +16,8 @@ import {
   workStartProjectDefault,
   workStartThreadMode,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ModelSelection, ProjectId, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { WorkItemSummary } from "@t3tools/contracts/fd/work-management";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { useNavigate } from "@tanstack/react-router";

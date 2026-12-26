@@ -2,7 +2,7 @@ import {
   AuthOrchestrationOperateScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
 
 import type { Caller } from "../../../mcp/threadAccess.ts";
 import type { WorkActor } from "../authority.ts";

@@ -5,7 +5,7 @@
  *
  * @module DesktopUpdatePolicy
  */
-import type { ManagedUpdatesMode } from "@t3tools/contracts";
+import type { ManagedUpdatesMode } from "@t3tools/contracts/managedPolicy";
 import * as Context from "effect/Context";
 import * as Layer from "effect/Layer";
 

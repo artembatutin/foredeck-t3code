@@ -4,7 +4,7 @@ import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import type { FactoryVerifyReceipt } from "@t3tools/contracts/fd/factory";
-import type { TaskFolder, TaskFolderRepository } from "@t3tools/contracts";
+import type { TaskFolder, TaskFolderRepository } from "@t3tools/contracts/workspaceFolders";
 
 import * as GitVcsDriver from "../../../vcs/GitVcsDriver.ts";
 import * as TaskFolders from "../../../workspace/TaskFolders.ts";

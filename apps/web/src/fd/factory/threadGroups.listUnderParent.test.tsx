@@ -1,4 +1,4 @@
-import { EnvironmentId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { act, create } from "react-test-renderer";
 import { describe, expect, it, vi } from "vite-plus/test";
 

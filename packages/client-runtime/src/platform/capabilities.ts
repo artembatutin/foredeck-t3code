@@ -1,9 +1,9 @@
-import {
-  type AuthClientPresentationMetadata,
-  type DesktopSshEnvironmentBootstrap,
-  type DesktopSshEnvironmentTarget,
-  EnvironmentId,
-} from "@t3tools/contracts";
+import type { AuthClientPresentationMetadata } from "@t3tools/contracts/auth";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type {
+  DesktopSshEnvironmentBootstrap,
+  DesktopSshEnvironmentTarget,
+} from "@t3tools/contracts/ipc";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
 import type * as Option from "effect/Option";
@@ -28,10 +28,21 @@ export interface ProvisionedSshEnvironment extends PreparedSshEnvironment {
  * in analytics.
  */
 export class AnalyticsDevice extends Context.Reference<{
+  /** A client with its own telemetry level supplies it. Without it, the host's level decides. */
+  readonly enabled?: () => boolean;
   readonly id: Effect.Effect<Option.Option<string>>;
 }>("@t3tools/client-runtime/platform/capabilities/AnalyticsDevice", {
   defaultValue: () => ({ id: Effect.succeedNone }),
 }) {}
+
+/**
+ * The client's timeline draws history gaps. A thread whose newest turn is too long to load
+ * then opens with that turn's prompt, a gap, and its latest rows.
+ */
+export class TimelineHistoryGaps extends Context.Reference<boolean>(
+  "@t3tools/client-runtime/platform/capabilities/TimelineHistoryGaps",
+  { defaultValue: () => false },
+) {}
 
 export class ClientPresentation extends Context.Service<
   ClientPresentation,

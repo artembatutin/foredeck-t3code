@@ -1,24 +1,24 @@
 import * as Dialog from "../../components/ui/Dialog";
 import { useAtomValue } from "@effect/atom-react";
 import type { MenuAction } from "@react-native-menu/menu";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   DEFAULT_PREVIEW_ZOOM_FACTOR,
-  type EnvironmentId,
   FILL_PREVIEW_VIEWPORT,
   type PreviewAdjustInput,
   type PreviewSessionSnapshot,
   type PreviewViewportSetting,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/preview";
 import { PREVIEW_VIEWPORT_PRESETS } from "@t3tools/shared/previewViewport";
 import {
   isAtomCommandInterrupted,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
-import { msg, useGT, useMessages } from "gt-react-native";
+import { mSource, msg, useGT, useMessages } from "gt-react-native";
 
 import { ControlPill } from "../../components/ui/ControlPill";
 import { Menu } from "../../components/ui/Menu";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 import { useEnvironmentPreviewTunnelOff } from "../../state/entities";
 import { previewEnvironment } from "../../state/preview";
 import { formatEnvironmentQueryError } from "../../state/query";
@@ -66,7 +66,7 @@ export function browserTabViewportSettingFor(id: string): PreviewViewportSetting
 // A size the listed rows do not cover gets its own checked row, which sends nothing.
 export function browserTabViewportActions(
   viewport: PreviewViewportSetting | undefined,
-  resolveMessage: MessageResolver = m,
+  resolveMessage: MessageResolver = mSource,
 ): MenuAction[] {
   const viewportId =
     viewport === undefined || viewport._tag === "fill"
@@ -104,9 +104,10 @@ export function browserTabViewportActions(
 export function reportBrowserTabFailure(
   title: string,
   result: AtomCommandResult<unknown, unknown>,
+  resolveMessage?: MessageResolver,
 ) {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return;
-  Dialog.alert(title, formatEnvironmentQueryError(result.cause));
+  Dialog.alert(title, formatEnvironmentQueryError(result.cause, resolveMessage));
 }
 
 const LOCAL_ACTION_IDS = new Set(["open-on-device", "paste", "release-control"]);
@@ -228,14 +229,22 @@ export function BrowserTabMenu({
 
   const run = async (change: Omit<PreviewAdjustInput, "threadId" | "tabId">) => {
     const result = await adjust({ environmentId, input: { ...target, ...change } });
-    reportBrowserTabFailure(m(msg("Could not change this browser tab")), result);
+    reportBrowserTabFailure(
+      resolveMessage(msg("Could not change this browser tab")),
+      result,
+      resolveMessage,
+    );
   };
 
   const onAction = (id: string) => {
     if (!canOperate && !LOCAL_ACTION_IDS.has(id)) return;
     if (id === "close") {
       void close({ environmentId, input: target }).then((result) =>
-        reportBrowserTabFailure(m(msg("Could not close this browser tab")), result),
+        reportBrowserTabFailure(
+          resolveMessage(msg("Could not close this browser tab")),
+          result,
+          resolveMessage,
+        ),
       );
       return;
     }
@@ -261,7 +270,11 @@ export function BrowserTabMenu({
       const viewport = browserTabViewportSettingFor(id);
       if (!viewport) return;
       void resize({ environmentId, input: { ...target, viewport } }).then((result) =>
-        reportBrowserTabFailure(m(msg("Could not change the viewport")), result),
+        reportBrowserTabFailure(
+          resolveMessage(msg("Could not change the viewport")),
+          result,
+          resolveMessage,
+        ),
       );
     }
   };

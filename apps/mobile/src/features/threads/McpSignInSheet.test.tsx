@@ -1,4 +1,5 @@
-import { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import { EnvironmentId, ProviderThreadId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -63,6 +64,9 @@ vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: async () => tr
 vi.mock("../../state/threads", () => ({
   threadEnvironment: { mcpSignInStart: "start", mcpSignInComplete: "complete" },
 }));
+vi.mock("@effect/atom-react", () => ({ useAtomValue: () => null }));
+vi.mock("../../state/server", () => ({ serverEnvironment: { settingsValueAtom: () => null } }));
+vi.mock("../../state/session", () => ({ useEnvironmentScope: () => false }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: "start" | "complete") => (input: unknown) => commands[command](input),
 }));

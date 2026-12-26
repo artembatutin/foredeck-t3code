@@ -1,9 +1,10 @@
 import { useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { workItemStatus } from "@t3tools/client-runtime/fd/work-management";
-import type { ProjectId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { WorkItemSummary, WorkSourceId } from "@t3tools/contracts/fd/work-management";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT } from "gt-react";
 import { PlusIcon } from "lucide-react";
 import { useEffect, useState } from "react";

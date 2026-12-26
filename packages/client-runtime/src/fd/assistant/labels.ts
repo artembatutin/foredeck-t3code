@@ -1,5 +1,5 @@
-import type { AssistantOverview } from "@t3tools/contracts";
-import { mFallback, msg, type Msg } from "gt-i18n";
+import type { AssistantOverview } from "@t3tools/contracts/fd/assistant";
+import { mSource, msg, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import type { FactoryAssignmentRow, AssignmentAction } from "./workNavigation.ts";
@@ -42,7 +42,7 @@ export const ASSIGNMENT_ACTION_LABELS: Record<AssignmentAction, string | Msg> = 
  */
 export function briefProvenance(
   row: Pick<Assignment, "origin" | "authorizedBy">,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null {
   if (row.origin === undefined) return null;
   const rater = row.origin === "rater";
@@ -71,7 +71,7 @@ export type AssignmentTone = "success" | "error" | "warning" | "neutral";
 export function assignmentStatus(
   item: Pick<Assignment, "state">,
   row: Pick<FactoryAssignmentRow, "nextAction"> | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): { readonly label: string; readonly tone: AssignmentTone } {
   const next = row?.nextAction ?? null;
   const known = ASSIGNMENT_STATE_LABELS[item.state];

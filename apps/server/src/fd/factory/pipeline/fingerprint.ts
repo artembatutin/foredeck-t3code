@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- a synchronous hash keeps this a pure function.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- a synchronous hash keeps this a pure function.
 import * as NodeCrypto from "node:crypto";
 
 /** What failed, for its fingerprint: the repair stage that failed, and the tree it judged. */

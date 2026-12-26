@@ -2,13 +2,12 @@ import { useAtomValue } from "@effect/atom-react";
 import {
   type SavedViewIdentity as SavedViewIdentitySchema,
   savedViewNameError,
+  savedViewSelection,
 } from "@t3tools/client-runtime/saved-views";
 import { useGT, useMessages } from "gt-react-native";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { useState } from "react";
-import { Alert } from "react-native";
-
-import { prompt as showTextInputDialog } from "../../../components/ui/Dialog";
+import * as Dialog from "../../../components/ui/Dialog";
 import type { MenuProps } from "../../../components/ui/Menu.types";
 import { uuidv4 } from "../../../lib/uuid";
 import type { Preferences } from "../../../persistence/mobile-preferences";
@@ -45,10 +44,10 @@ export function SavedViewsMenu<Scope extends object>({
     : EMPTY_SAVED_VIEWS;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const selectedView =
-    views.find((view) => view.id === selectedId) ?? views.find((view) => matches(view, scope));
-  if (selectedId === null && selectedView) setSelectedId(selectedView.id);
-  const modified = selectedView !== undefined && !matches(selectedView, scope);
+  const { view: selectedView, modified } = savedViewSelection(views, selectedId, (view) =>
+    matches(view, scope),
+  );
+  if ((selectedView?.id ?? null) !== selectedId) setSelectedId(selectedView?.id ?? null);
 
   // These avoid `finally`, which the React Compiler cannot lower; every path clears `busy`.
   async function applyView(view: View) {
@@ -57,7 +56,7 @@ export function SavedViewsMenu<Scope extends object>({
       await onApply(view);
       setSelectedId(view.id);
     } catch {
-      Alert.alert(
+      Dialog.alert(
         gt`Could not apply PR view`,
         gt`The device could not save your filters. Try again.`,
       );
@@ -74,7 +73,7 @@ export function SavedViewsMenu<Scope extends object>({
         })
       )._tag === "Success";
     if (!saved) {
-      Alert.alert(
+      Dialog.alert(
         gt`Could not save PR views`,
         gt`The device could not save your views. Try again.`,
       );
@@ -84,14 +83,14 @@ export function SavedViewsMenu<Scope extends object>({
   }
 
   function editName(view?: View) {
-    showTextInputDialog({
+    Dialog.prompt({
       title: view ? gt`Rename PR view` : gt`Save PR view`,
       initialValue: view?.name ?? suggestedName,
       confirmText: gt`Save`,
       onConfirm: (value) => {
         const error = savedViewNameError(value, views, view?.id, messages);
         if (error) {
-          Alert.alert(gt`Could not save view`, error);
+          Dialog.alert(gt`Could not save view`, error);
           return;
         }
         const id = view?.id ?? uuidv4();

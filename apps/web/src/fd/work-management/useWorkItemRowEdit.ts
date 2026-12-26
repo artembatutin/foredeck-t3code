@@ -7,14 +7,14 @@ import {
   type WorkBoardWorkflows,
   workWorkflowQuery,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
   WorkItemSummary,
   WorkSourceId,
   WorkWorkflowStatus,
 } from "@t3tools/contracts/fd/work-management";
 import { workSourceBoardColumns } from "@t3tools/contracts/fd/work-management";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { type RefObject, useRef } from "react";
 
 import { useEnvironmentQuery } from "../../state/query";

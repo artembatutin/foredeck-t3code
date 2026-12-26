@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import { factoryStageStrip } from "@t3tools/client-runtime/fd/factory";
 import { FactoryProjectSettings } from "@t3tools/contracts/fd/factory";
 import * as Schema from "effect/Schema";
@@ -117,7 +118,9 @@ vi.mock("../../features/settings/scheduledTaskPresentation", () => ({
   formatScheduledTaskInterval: () => "every 10 min",
 }));
 vi.mock("../../features/settings/settings-navigation", () => ({ openSettings: vi.fn() }));
-vi.mock("../../lib/time", () => ({ relativeTime: () => "now" }));
+vi.mock("@t3tools/client-runtime/relative-time", () => ({
+  formatRelativeTimeLabel: () => "just now",
+}));
 vi.mock("../../state/entities", () => ({
   useProject: () => null,
   useServerConfigs: () => new Map(),

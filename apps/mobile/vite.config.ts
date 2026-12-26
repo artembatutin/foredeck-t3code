@@ -3,16 +3,17 @@ import * as NodeURL from "node:url";
 import { defineConfig, normalizePath } from "vite-plus";
 import "vite-plus/test/config";
 
+import { testWorkerLimit } from "../../packages/shared/src/testing/workerLimit.ts";
+
 const reactTests = [
   "src/fd/review-findings/ReviewRow.test.tsx",
   "src/fd/arrangement-heading/ArrangementSectionHeading.test.tsx",
   "src/features/settings/OutdatedServerUpdateSection.test.tsx",
-  "src/fd/database-reclaim/DatabaseStorageNotice.test.tsx",
+  "src/features/settings/components/DatabaseStorageNotice.test.tsx",
   "src/fd/multirepo/RepositorySettings.test.tsx",
   "src/fd/workflow-run-retry/WorkflowRunUnloaded.test.tsx",
   "src/features/connection/PullRequestRoutingSettings.test.tsx",
   "src/features/browser/LocalPreviewRouteScreen.test.tsx",
-  "src/features/threads/LinkedThreadSheet.test.tsx",
   "src/features/threads/PendingApprovalCard.test.tsx",
   "src/features/threads/ThreadHandoffSheet.test.tsx",
   "src/features/threads/HandoffRequestCard.test.tsx",
@@ -20,19 +21,20 @@ const reactTests = [
   "src/features/threads/McpSignInSheet.test.tsx",
   "src/features/workflows/WorkflowRunRouteScreen.test.tsx",
   "src/features/workflows/WorkflowStepCard.test.tsx",
+  "src/features/settings/ReadAloudSection.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",
+  "src/features/threads/useHandoffProject.test.tsx",
   "src/features/threads/git/GitBranchesSheet.test.tsx",
   "src/features/threads/git/GitConfirmSheet.test.tsx",
   "src/features/threads/git/GitCommitSheet.test.tsx",
   "src/features/threads/new-task-flow-provider.test.tsx",
-  "src/features/threads/NewTaskRouteScreen.test.tsx",
   "src/features/layout/workspace/workspace-tabs-state.test.ts",
   "src/state/use-thread-pr.demand.test.tsx",
   "src/features/threads/git/GitBranchesSheet.occupancy.test.tsx",
   "src/features/threads/git/GitBranchesSheet.pagination.test.tsx",
   "src/features/files/useFileTreeEntries.test.tsx",
-  "src/features/files/thread-file-navigator-pane.test.tsx",
   "src/features/files/ThreadFilesRouteScreen.test.tsx",
+  "src/features/files/thread-file-navigator-pane.test.tsx",
   "src/features/files/source-file-document.test.ts",
   "src/features/projects/AddProjectScreen.test.ts",
   "src/lib/useMediaVideoPlayback.test.tsx",
@@ -41,54 +43,40 @@ const reactTests = [
   "src/features/threads/thread-inspector-navigation.test.tsx",
   "src/features/diffs/nativeReviewDiffSurface.test.tsx",
   "src/features/pull-requests/usePullRequestDiff.test.tsx",
-  "src/components/ProjectFavicon.test.tsx",
   "src/components/ui/Dialog.android.test.tsx",
-  "src/components/ui/ListToggleRow.test.tsx",
   "src/features/pull-requests/usePullRequestList.test.tsx",
   "src/features/pull-requests/PullRequestInlineCommentScreen.test.tsx",
-  "src/features/pull-requests/PullRequestFilterSearchScreen.test.tsx",
   "src/components/ui/AppBar.android.test.tsx",
+  "src/components/ui/AppBar.test.tsx",
   "src/components/ui/SearchField.test.tsx",
-  "src/components/ui/AndroidAnchoredMenu.android.test.tsx",
   "src/features/files/ZipArchiveView.test.tsx",
+  "src/features/files/WorkspaceFileWebPreview.test.tsx",
   "src/features/pull-requests/guide/useReviewGuide.test.tsx",
   "src/features/settings/SettingsServerControlsRouteScreen.test.tsx",
   "src/features/settings/SettingsScheduledTasksRouteScreen.test.tsx",
   "src/features/settings/components/BranchNamingSettings.test.tsx",
-  "src/features/settings/components/SettingsDragHandle.test.tsx",
   "src/features/threads/ThreadMarkdownImage.test.tsx",
   "src/components/ui/FilePreviewSession.test.tsx",
-  "src/components/ComposerContextSheet.test.tsx",
   "src/features/threads/UsageLimitRecoveryCard.test.tsx",
-  "src/features/threads/PendingUserInputCard.test.tsx",
-  "src/features/threads/HtmlRenderWebView.test.tsx",
   "src/features/threads/NewTaskDraftRouteScreen.test.tsx",
   "src/native/NativeHeaderToolbar.test.tsx",
   "src/components/ComposerEditor.ios.test.tsx",
   "src/native/V5StackHeader.ios.test.tsx",
   "src/native/createV5StackNavigator.ios.test.tsx",
-  "src/features/layout/useCollapsedSplitColumn.test.tsx",
   "src/native/useRetryingImageSource.test.tsx",
   "src/state/queries.debounce.test.tsx",
-  "src/state/use-selected-thread-git-state.test.tsx",
   "src/state/use-vcs-action-state.test.tsx",
   "src/features/terminal/useTerminalExitNavigation.test.tsx",
-  "src/features/threads/use-thread-list-now.test.tsx",
   "src/features/threads/use-composer-command-menu.select.test.tsx",
-  "src/features/threads/useSidebarRowThreadKey.test.tsx",
   "src/features/threads/ThreadScreenHost.test.tsx",
-  "src/features/threads/useThreadListV2.test.tsx",
-  "src/features/home/home-list-options.test.tsx",
+  "src/features/threads/useThreadList.test.tsx",
   "src/features/home/home-route-visibility.test.tsx",
-  "src/features/layout/workspace/useSearchScrollRestoration.test.tsx",
-  "src/features/connection/useRetryEnvironment.test.tsx",
   "src/features/connection/ConnectionsNewRouteScreen.test.tsx",
   "src/features/settings/SettingsNotificationsRouteScreen.test.tsx",
   "src/features/settings/SettingsClientStorageRouteScreen.test.tsx",
   "src/features/connection/LinkedEnvironmentsSection.test.tsx",
   "src/features/devices/device-stream.browser.test.ts",
   "src/features/keyboard/keyboardControllerState.test.tsx",
-  "src/features/voice-input/useVoiceInputController.test.tsx",
   "src/fd/work-management/WorkListScreen.test.tsx",
   "src/fd/work-management/LinkedWorkRow.test.tsx",
   "src/fd/work-management/ThreadProposalRow.test.tsx",
@@ -120,6 +108,7 @@ const reactTests = [
   "src/features/diagnostics/SettingsDiagnosticsRouteScreen.test.tsx",
   "src/components/RenderErrorBoundary.test.tsx",
   "src/features/usage/UsageAccessCard.test.tsx",
+  "src/widgets/SubscriptionUsageCoordinator.test.tsx",
 ];
 
 const sourceRoot = `${normalizePath(NodeURL.fileURLToPath(new URL("./src", import.meta.url)))}/`;
@@ -134,11 +123,26 @@ const babelConfig = require("./babel.config.js")({ cache: () => {} });
 const testPlatform = process.env.T3_MOBILE_TEST_PLATFORM === "android" ? "android" : "ios";
 
 export default defineConfig({
+  run: {
+    tasks: {
+      test: {
+        command: "vp test run --project unit --project react",
+        cache: {
+          // Vitest reads and rewrites these caches while running otherwise unchanged tests.
+          input: [{ auto: true }, "!**/node_modules/.vite/**", "!**/node_modules/.vitest-cache/**"],
+          output: [],
+          env: ["T3_MOBILE_TEST_PLATFORM"],
+          untrackedEnv: ["GITHUB_ACTIONS", "GITHUB_STEP_SUMMARY"],
+        },
+      },
+    },
+  },
   resolve: {
     // gt-react-native loads react-native; its testing entry does not, and renders English with no provider.
     alias: [{ find: /^gt-react-native$/, replacement: "gt-react-native/testing" }],
   },
   test: {
+    ...testWorkerLimit(),
     hookTimeout: 60_000,
     testTimeout: 60_000,
     projects: [
@@ -150,6 +154,7 @@ export default defineConfig({
           exclude: ["**/node_modules/**", ...reactTests],
           setupFiles: [
             "./src/fd/testing/reactNativeGlobals.ts",
+            "./src/i18n/testing.ts",
             "../../packages/shared/src/testing/longTempDir.ts",
             "../../packages/shared/src/testing/providerEnv.ts",
             "../../packages/shared/src/testing/gitEnv.ts",
@@ -202,6 +207,7 @@ export default defineConfig({
           // Native components mock React Native and render through react-dom in these tests.
           environment: "jsdom",
           setupFiles: [
+            "./src/i18n/testing.ts",
             "../../packages/shared/src/testing/providerEnv.ts",
             "../../packages/shared/src/testing/gitEnv.ts",
           ],

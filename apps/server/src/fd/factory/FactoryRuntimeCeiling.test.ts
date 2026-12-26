@@ -1,12 +1,8 @@
 import { assert, describe, it } from "@effect/vitest";
-import { CommandId } from "@t3tools/contracts";
-import type {
-  ProjectSettingsOverrides,
-  ProviderInteractionMode,
-  RunId,
-  RuntimeMode,
-  ThreadId,
-} from "@t3tools/contracts";
+import { CommandId } from "@t3tools/contracts/baseSchemas";
+import type { RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderInteractionMode, RuntimeMode } from "@t3tools/contracts/providerPolicy";
+import type { ProjectSettingsOverrides } from "@t3tools/contracts/settings";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import * as Effect from "effect/Effect";
 

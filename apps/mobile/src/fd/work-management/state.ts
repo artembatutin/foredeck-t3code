@@ -6,14 +6,14 @@ import {
   parseWorkItemRouteRef,
   WORK_READ_SCOPE,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type {
   WorkComment,
   WorkManagementFeature,
   WorkManagementSupport,
 } from "@t3tools/contracts/fd/work-management";
 import * as Option from "effect/Option";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { useMemo } from "react";
 
 import { connectionAtomRuntime } from "../../connection/runtime";

@@ -2,16 +2,16 @@ import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
 import {
-  ChatAttachmentId,
   MessageId,
   NodeId,
   ProjectId,
-  ProviderInstanceId,
   ProviderSessionId,
   RunAttemptId,
   RunId,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { ChatAttachmentId } from "@t3tools/contracts/chatAttachment";
+import { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -24,7 +24,7 @@ import * as HttpClient from "effect/http/HttpClient";
 import * as AcpRegistrySupport from "../../server/AcpRegistrySupport.ts";
 import * as AcpRegistryRuntimeCoordinator from "../../server/AcpRegistryRuntimeCoordinator.ts";
 import { DEFAULT_DEVIN_SETTINGS } from "../devin/index.ts";
-import { DevinAdapterV2Driver } from "./index.ts";
+import { DevinAdapterDriver } from "./adapter.ts";
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
 import * as DateTime from "effect/DateTime";
 import * as Stream from "effect/Stream";
@@ -33,7 +33,7 @@ const layerInfrastructure = Layer.mergeAll(
   NodeServices.layer,
   NodeCrypto.layer,
   AcpRegistryRuntimeCoordinator.layer,
-  IdAllocator.layer,
+  IdAllocator.layer.pipe(Layer.provide(NodeCrypto.layer)),
   McpProviderSessions.layer,
   TestProviderHost.layer().pipe(Layer.provide(NodeServices.layer)),
   Layer.succeed(
@@ -59,7 +59,7 @@ it.live.skipIf(process.env.DEVIN_CLI_IMAGE_LIVE !== "1")(
       const cwd = yield* fs.makeTempDirectoryScoped({ prefix: "foredeck-image-live-" });
       const instanceId = ProviderInstanceId.make("image-live-test");
       const threadId = ThreadId.make("image-live-thread");
-      const adapter = yield* DevinAdapterV2Driver.create({
+      const adapter = yield* DevinAdapterDriver.create({
         instanceId,
         displayName: undefined,
         enabled: true,
@@ -67,7 +67,7 @@ it.live.skipIf(process.env.DEVIN_CLI_IMAGE_LIVE !== "1")(
         config: { ...DEFAULT_DEVIN_SETTINGS, commandPath: devinCommandPath },
       });
       const modelSelection = { instanceId, model: "default" };
-      const runtimePolicy = ProviderAdapter.ProviderAdapterV2RuntimePolicy.make({
+      const runtimePolicy = ProviderAdapter.ProviderAdapterRuntimePolicy.make({
         runtimeMode: "approval-required",
         interactionMode: "default",
         cwd,

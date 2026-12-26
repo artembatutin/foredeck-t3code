@@ -1,5 +1,7 @@
 import * as Schema from "effect/Schema";
-import { ProjectRepository, RepositoryTarget, type AssetResource } from "@t3tools/contracts";
+import { type AssetResource } from "@t3tools/contracts/assets";
+import { RepositoryTarget } from "@t3tools/contracts/fd/multirepo";
+import { ProjectRepository } from "@t3tools/contracts/project";
 import { repositoryWorkspace, type RepositoryProject, type RepositoryThread } from "./workspace.ts";
 
 /** Saved with a navigation entry, so changing the active repository cannot retarget it. */

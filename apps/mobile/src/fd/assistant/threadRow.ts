@@ -1,4 +1,5 @@
-import type { AssistantOverview, ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { AssistantOverview } from "@t3tools/contracts/fd/assistant";
 import { isProjectAssistantThread } from "@t3tools/shared/fd/assistant";
 
 /**

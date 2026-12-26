@@ -18,3 +18,6 @@ export const FOREDECK_ANCHOR_CONTENT = `
 `;
 
 export const FOREDECK_ANCHOR_SVG = `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" fill="none" aria-hidden="true">${FOREDECK_ANCHOR_CONTENT}</svg>`;
+
+/** The box the anchor's ink fills, for a mark that stands on a line. */
+export const FOREDECK_ANCHOR_BOX = { x: 14.5, y: 5.8, width: 71, height: 81.7 } as const;

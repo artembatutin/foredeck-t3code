@@ -1,5 +1,6 @@
 import { repositoryHistoryGroups } from "@t3tools/client-runtime/fd/multirepo";
-import type { OrchestrationV2ThreadProjection, RunId } from "@t3tools/contracts";
+import type { RunId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts/orchestrationV2";
 import { useGT, useMessages } from "gt-react";
 import { Button } from "../../components/ui/button";
 

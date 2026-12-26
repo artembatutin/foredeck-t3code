@@ -41,7 +41,7 @@ vi.mock("../../state/query", () => ({
   }),
 }));
 
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type { WorkSourceId } from "@t3tools/contracts/fd/work-management";
 
 import {

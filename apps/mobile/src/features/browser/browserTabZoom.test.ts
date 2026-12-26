@@ -1,4 +1,4 @@
-import { PREVIEW_ZOOM_LEVELS } from "@t3tools/contracts";
+import { PREVIEW_ZOOM_LEVELS } from "@t3tools/contracts/preview";
 import { describe, expect, it } from "vite-plus/test";
 
 import { browserTabZoomSteps } from "./browserTabZoom";

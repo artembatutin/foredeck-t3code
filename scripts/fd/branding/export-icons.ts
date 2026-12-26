@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off - A standalone asset generator run as a script; it starts no Effect runtime.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- A standalone asset generator run as a script; it starts no Effect runtime.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import * as NodeProcess from "node:process";

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import { workItemLinkTarget } from "@t3tools/client-runtime/fd/work-management";
-import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import * as Cause from "effect/Cause";
 import {
   WorkItemId,
@@ -34,7 +34,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   const sourceGT = await (await import("gt-react/testing")).getGT();
   const passthrough = ({ children }: { children?: unknown }) => children ?? null;
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback, T: passthrough };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource, T: passthrough };
 });
 vi.mock("../../components/ui/button", () => ({
   Button: ({ render: _render, ...props }: { render?: unknown }) => <button {...props} />,
@@ -380,11 +380,10 @@ it("creates only the selected rows without an item", async () => {
 });
 
 const untick = async (view: ReactTestRenderer, position: number) =>
-  act(async () =>
-    rowsOf(view)
-      [position - 1]!.findAll((node) => node.type === "input")[0]!
-      .props.onChange(),
-  );
+  act(async () => {
+    const row = rowsOf(view)[position - 1]!;
+    row.findAll((node) => node.type === "input")[0]!.props.onChange();
+  });
 
 it("saves an unticked row before creating, then creates the ticked rows from the saved revision", async () => {
   mocks.proposal = proposal([entry("a"), entry("b"), entry("c")]);

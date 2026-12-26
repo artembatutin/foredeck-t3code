@@ -1,4 +1,4 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   type BranchEntry,
   type BranchFetchInput,
@@ -281,7 +281,7 @@ const make = Effect.gen(function* () {
       .get(projectId)
       .pipe(Effect.mapError(() => hygieneError("unavailable")));
     if (Option.isNone(project)) return yield* hygieneError("project_missing");
-    const { workspaceRoot, trackedFolders = [] } = project.value;
+    const { workspaceRoot, trackedFolders } = project.value;
     const own = path.resolve(workspaceRoot);
     const seen = new Set<string>();
     return [

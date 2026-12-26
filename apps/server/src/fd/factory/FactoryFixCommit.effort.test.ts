@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, describe, it } from "@effect/vitest";
@@ -5,15 +6,14 @@ import {
   CommandId,
   EventId,
   MessageId,
-  type ModelSelection,
   ProjectId,
-  ProviderDriverKind,
-  type ProviderOptionDescriptor,
-  ProviderInstanceId,
   RunId,
-  type ServerProvider,
   ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/baseSchemas";
+import { type ProviderOptionDescriptor } from "@t3tools/contracts/model";
+import { type ModelSelection } from "@t3tools/contracts/modelSelection";
+import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { type ServerProvider } from "@t3tools/contracts/server";
 import {
   FactoryDeliveryId,
   FactoryProjectSettings,
@@ -174,7 +174,7 @@ interface World {
 const fakes = (world: World) =>
   Layer.mergeAll(
     Layer.mock(SourceControlProviderRegistry.SourceControlProviderRegistry)({
-      resolveLink: () => undefined,
+      resolveLink: () => Effect.undefined,
     }),
     Layer.mock(ThreadLaunch.ThreadLaunchService)({}),
     Layer.mock(ThreadManagement.ThreadManagementService)({
@@ -576,7 +576,7 @@ describe("Factory fix-commit effort", () => {
             const requestCount = pi.requests.length;
             if (snapshotState === "read failure") pi.state.failRead = true;
             if (snapshotState === "different native session")
-              pi.state.nativeId = "native:another-thread";
+              pi.state.nativeId = "/native/another-thread";
             yield* service.resume(author.deliveryId);
             yield* drainFactory;
             const fixingState = yield* stateOf(author.deliveryId);
@@ -1429,7 +1429,7 @@ describe("Factory fix-commit effort", () => {
               if (failure === "missing effort") pi.state.thinking = undefined;
               if (failure === "unknown effort") pi.state.thinking = "unavailable";
               if (failure === "different native session")
-                pi.state.nativeId = "native:another-thread";
+                pi.state.nativeId = "/native/another-thread";
               return pi.runtime.readThreadSnapshot(input);
             });
           yield* (yield* FileSystem.FileSystem).writeFileString(

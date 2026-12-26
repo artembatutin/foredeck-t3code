@@ -1,4 +1,4 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_AUTOPILOT_LABEL,
   type FactoryNextAttempt,

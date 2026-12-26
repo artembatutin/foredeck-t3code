@@ -1,4 +1,5 @@
-import { EnvironmentId, ProjectId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { WorkThreadDeliveryOf } from "@t3tools/client-runtime/fd/work-management";
 import {
   type WorkComment,
@@ -130,7 +131,9 @@ vi.mock("../../features/layout/useOpenWorkspaceDetail", () => ({
 }));
 vi.mock("../../lib/openExternalUrl", () => ({ tryOpenExternalUrl: vi.fn() }));
 vi.mock("../../lib/scopedEntities", () => ({ scopedThreadKey: () => "key" }));
-vi.mock("../../lib/time", () => ({ relativeTime: () => "1m" }));
+vi.mock("@t3tools/client-runtime/relative-time", () => ({
+  formatRelativeTimeLabel: () => "1m ago",
+}));
 vi.mock("../../lib/uuid", () => ({ uuidv4: () => "uuid" }));
 vi.mock("../../native/SelectableMarkdownText", () => ({
   SelectableMarkdownText: ({ markdown }: { markdown: string }) => <p>{markdown}</p>,

@@ -41,7 +41,8 @@ import {
   workReplyQuote,
   workReplyQuoted,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { formatRelativeTimeLabel } from "@t3tools/client-runtime/relative-time";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
   WorkComment,
   WorkItemDetail,
@@ -86,7 +87,6 @@ import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDe
 import { tryOpenExternalUrl } from "../../lib/openExternalUrl";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
-import { relativeTime } from "../../lib/time";
 import { SelectableMarkdownText } from "../../native/SelectableMarkdownText";
 import { useThreadShells } from "../../state/entities";
 import { useAtomCommand } from "../../state/use-atom-command";
@@ -731,8 +731,7 @@ function LoadedItem({
     if (action === "edit-source" && url) void tryOpenExternalUrl(url, "markdown-link");
     if (action === "delete") confirmDeleteComment(comment);
   };
-  const commentAge = (comment: WorkComment) =>
-    gt`${{ time: relativeTime(comment.createdAt, undefined, m) }} ago`;
+  const commentAge = (comment: WorkComment) => formatRelativeTimeLabel(comment.createdAt, m);
   /** `under` heads the thread a reply is set in under; a reply quoting it drops the quote. */
   const renderComment = (comment: WorkComment, under?: WorkComment) => {
     const actions = commentMenu(comment);
@@ -933,7 +932,7 @@ function LoadedItem({
               ) : null}
               {item.updatedAt ? (
                 <Text className="text-xs text-foreground-tertiary">
-                  {gt`Updated ${{ time: relativeTime(item.updatedAt, undefined, m) }} ago`}
+                  {gt`Updated ${{ time: formatRelativeTimeLabel(item.updatedAt, m) }}`}
                 </Text>
               ) : null}
             </View>

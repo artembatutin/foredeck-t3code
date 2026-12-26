@@ -2,9 +2,9 @@ import {
   AuthOrchestrationOperateScope,
   AuthWorkReadScope,
   AuthWorkWriteScope,
-  type OrchestratorMcpFailure,
-  type ProjectId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/auth";
+import { type ProjectId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestratorMcpFailure } from "@t3tools/contracts/orchestratorMcp";
 import {
   FACTORY_AUTOPILOT_LABEL,
   FactoryDeliveryId,
@@ -102,6 +102,7 @@ const startCode = (error: DeliverError, reason: FactoryErrorReason): FactoryMcpF
     case "FactoryRepositoryUnreadyError":
       return error.reason === "no_commit" ? "no_base_commit" : "no_remote";
     case "ThreadLaunchNotRepositoryError":
+    case "ThreadLaunchRepositoryUnusableError":
       return "not_repository";
     default:
       return reason === "not_found" || reason === "invalid_request" ? reason : "unavailable";
@@ -950,6 +951,9 @@ export const toolLayer = McpToolAccess.toLayer(FactoryToolkit, {
           service
             .queue({ projectId: project, label: FACTORY_AUTOPILOT_LABEL, limit: QUEUE_READ_MAX })
             .pipe(
+              Effect.tapError((cause) =>
+                Effect.logWarning("the Factory queue could not be read after a write", { cause }),
+              ),
               Effect.mapError(
                 () =>
                   new FactoryMcpFailure({

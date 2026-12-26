@@ -1,4 +1,4 @@
-import type { ProjectId } from "@t3tools/contracts";
+import type { ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { BranchKeepReason, CleanupOutcome } from "@t3tools/contracts/fd/branch-hygiene";
 import type { FactoryCleanupSettings } from "@t3tools/contracts/fd/factory";
 import * as Cause from "effect/Cause";

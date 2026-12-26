@@ -1,4 +1,5 @@
-import { type ProviderApprovalDecision, RuntimeRequestId } from "@t3tools/contracts";
+import { EnvironmentId, RuntimeRequestId } from "@t3tools/contracts/baseSchemas";
+import { type ProviderApprovalDecision } from "@t3tools/contracts/providerPolicy";
 import type { ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -10,7 +11,7 @@ vi.mock("gt-react", async (importOriginal) => {
   const gt = await importOriginal<typeof import("gt-react")>();
   // GT's testing entry renders the English source with no provider and no React.
   const sourceGT = await (await import("gt-react/testing")).getGT();
-  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mFallback };
+  return { ...gt, useGT: () => sourceGT, useMessages: () => gt.mSource };
 });
 vi.mock("../ui/button", () => ({
   Button: (props: object) => <button {...props} />,
@@ -52,6 +53,7 @@ describe("the choices an approval offers", () => {
     act(() => {
       renderer = create(
         <ComposerPendingApprovalActions
+          environmentId={EnvironmentId.make("env")}
           requestId={requestId}
           isResponding={false}
           canRespond

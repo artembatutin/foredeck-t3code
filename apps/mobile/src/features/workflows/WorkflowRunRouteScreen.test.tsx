@@ -1,6 +1,8 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
 import { expect, it } from "@effect/vitest";
-import { EnvironmentId, type WorkflowQuestion } from "@t3tools/contracts";
-import { act, type ReactNode } from "react";
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { WorkflowQuestion } from "@t3tools/contracts/workflow";
+import { act, type ComponentProps, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { vi } from "vite-plus/test";
 
@@ -69,6 +71,20 @@ const question = (
   thread: null,
 });
 
+function HeldCard(props: { readonly question: WorkflowQuestion; readonly canAnswer: boolean }) {
+  const [reason, setReason] = useState<ComponentProps<typeof QuestionCard>["reason"]>(null);
+  return (
+    <QuestionCard
+      environmentId={EnvironmentId.make("env-1")}
+      question={props.question}
+      canAnswer={props.canAnswer}
+      onOpenThread={null}
+      reason={reason}
+      onReason={setReason}
+    />
+  );
+}
+
 async function renderCard(props: { readonly question: WorkflowQuestion; canAnswer?: boolean }) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   answer.mockReset();
@@ -76,14 +92,7 @@ async function renderCard(props: { readonly question: WorkflowQuestion; canAnswe
   const container = document.createElement("div");
   const root = createRoot(container);
   await act(async () =>
-    root.render(
-      <QuestionCard
-        environmentId={EnvironmentId.make("env-1")}
-        question={props.question}
-        canAnswer={props.canAnswer ?? true}
-        onOpenThread={null}
-      />,
-    ),
+    root.render(<HeldCard question={props.question} canAnswer={props.canAnswer ?? true} />),
   );
   const button = (label: string) =>
     [...container.querySelectorAll("button")].find((node) => node.textContent === label);

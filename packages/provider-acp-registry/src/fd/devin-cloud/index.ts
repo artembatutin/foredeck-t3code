@@ -1,9 +1,6 @@
-import {
-  ProviderDriverKind,
-  TrimmedNonEmptyString,
-  TrimmedString,
-  makeProviderSettingsSchema,
-} from "@t3tools/contracts";
+import { TrimmedNonEmptyString, TrimmedString } from "@t3tools/contracts/baseSchemas";
+import { ProviderDriverKind } from "@t3tools/contracts/providerInstance";
+import { makeProviderSettingsSchema } from "@t3tools/contracts/settings";
 import { defineProviderClient } from "@t3tools/provider-core/client";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";

@@ -1,9 +1,10 @@
 // `vp run fd:check [check:changed arguments]`: check:changed, then the server tests whose
 // `Layer.mock` fake of a changed service misses a member the service gained. Such a fake
-// typechecks and dies only when a test calls the missing member, far from check:changed's tests.
+// passes `check` and dies only when a test calls the missing member, far from check:changed's tests.
 // A killed test step gets its files run alone under a short limit, naming the ones that hang.
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Clock from "effect/Clock";
 import * as Console from "effect/Console";
 import * as Effect from "effect/Effect";
@@ -11,7 +12,8 @@ import * as FileSystem from "effect/FileSystem";
 import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 import * as Stream from "effect/Stream";
-import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import * as ChildProcess from "effect/process/ChildProcess";
+import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 
 import { decide, readWorkspace } from "../../.github/scripts/ci-changes.cjs";
 import { vitePlusCommand } from "../check-changed-command.ts";
@@ -21,6 +23,8 @@ const SERVER = "apps/server/";
 const SERVER_SRC = "apps/server/src/";
 const CODE = /\.(?:[cm]?[jt]sx?|astro)$/;
 const TEST = /\.test\.[cm]?[jt]sx?$/;
+// What check:changed's test step runs; keep it equal to TEST in scripts/check-changed.ts.
+const STEP_TEST = /\.(?:test|spec|story)\.[cm]?[jt]sx?$/;
 const SERVICE = /\bclass\s+([A-Za-z_$][\w$]*)\s+extends\s+Context\.Service\b/g;
 // Service shapes declare their members `readonly name: ...`.
 const MEMBER = /^\s*readonly\s+([A-Za-z_$][\w$]*)\??\s*:/gm;
@@ -95,8 +99,9 @@ export const checkChangedTests = (
 ) => {
   const code = changedFiles.filter((file) => CODE.test(file));
   const prefixes = code.map((file) => `${dirname(file)}/${basename(file).replace(CODE, "")}.`);
-  const tests = new Set(code.filter((file) => TEST.test(file)));
+  const tests = new Set(code.filter((file) => STEP_TEST.test(file)));
   for (const test of testFiles) {
+    if (!STEP_TEST.test(test)) continue;
     if (
       prefixes.some((prefix) => test.startsWith(prefix) && !test.slice(prefix.length).includes("/"))
     ) {
@@ -387,17 +392,21 @@ const testStepFiles = Effect.fn("fdCheck.testStepFiles")(function* (
     (file) => fs.exists(path.join(root, file)),
   );
   const candidates: Array<string> = [];
-  for (const dir of new Set(code.map(dirname))) {
+  for (const dir of new Set(changedFiles.filter((file) => CODE.test(file)).map(dirname))) {
     const entries = yield* fs
       .readDirectory(path.join(root, dir))
       .pipe(Effect.orElseSucceed(() => []));
     candidates.push(...entries.map((entry) => `${dir}/${entry}`));
   }
-  const tests = checkChangedTests(code, candidates);
+  // A removed source can leave its test behind; a removed test cannot run.
+  const removed = changedFiles.filter(
+    (file) => CODE.test(file) && !STEP_TEST.test(file) && !code.includes(file),
+  );
+  const tests = checkChangedTests([...code, ...removed], candidates);
   if (decide(changedFiles, readWorkspace(), false).affected.includes("t3")) {
     tests.add("apps/server/src/provider/AgentContextBudget.test.ts");
   }
-  return splitTests(tests).vitestTests;
+  return splitTests(tests, yield* HostProcess.Platform).vitestTests;
 });
 
 // What a main check compares, refused when it is HEAD against itself: that would test nothing.
@@ -460,10 +469,11 @@ const fdCheck = Effect.fn("fdCheck")(function* (
   const root = yield* path.fromFileUrl(new URL("../..", import.meta.url));
   const args = mainCheckArgs(givenArgs, lastPassed);
   if (Option.isSome(lastPassed)) {
-    const scope = yield* mainCheckScope(root, args).pipe(
-      Effect.flatMap((scope) =>
-        Effect.map(testStepFiles(root, args), (tests) => ({ ...scope, tests })),
-      ),
+    const scope = yield* Effect.zipWith(
+      mainCheckScope(root, args),
+      testStepFiles(root, args),
+      (scope, tests) => ({ ...scope, tests }),
+    ).pipe(
       Effect.catch((error) =>
         Console.error(typeof error === "string" ? error : error.message).pipe(Effect.as(undefined)),
       ),

@@ -1,5 +1,7 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import { assert, describe, it } from "@effect/vitest";
-import { AuthWorkReadScope, CommandId, MessageId, type ThreadId } from "@t3tools/contracts";
+import { AuthWorkReadScope } from "@t3tools/contracts/auth";
+import { CommandId, MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type FactoryCommand,
   FactoryDeliveryId,
@@ -1255,7 +1257,7 @@ describe("Factory setup at core's readiness handoff", () => {
             durationMs: 1,
           }).pipe(
             Effect.andThen(
-              tracker.stream(threadId).pipe(
+              tracker.stream({ threadId }).pipe(
                 Stream.filter((snapshot) => snapshot?.phase === "done"),
                 Stream.runHead,
               ),
@@ -1553,7 +1555,7 @@ describe("Factory stranded-thread recovery guards", () => {
           const threads = yield* ThreadManagement.ThreadManagementService;
           const ownerContext =
             yield* Effect.context<Effect.Services<ReturnType<typeof world.ownerTurn>>>();
-          const ownerRun = yield* Deferred.make<import("@t3tools/contracts").RunId>();
+          const ownerRun = yield* Deferred.make<import("@t3tools/contracts/baseSchemas").RunId>();
           const guardedThreads = Layer.succeed(ThreadManagement.ThreadManagementService, {
             ...threads,
             dispatch: (command) =>

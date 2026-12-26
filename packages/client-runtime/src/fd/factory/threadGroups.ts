@@ -1,4 +1,5 @@
-import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { OrchestrationV2ThreadShell } from "@t3tools/contracts/orchestrationV2";
 import {
   type FactoryDelivery,
   FactoryDeliveryId,
@@ -9,8 +10,9 @@ import {
 } from "@t3tools/contracts/fd/factory";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { mFallback, msg, part, plural, type M } from "gt-i18n";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { mSource, msg, part, plural, type M } from "gt-i18n";
 
 import type { EnvironmentConnectionPhase } from "../../connection/presentation.ts";
 import { threadKey } from "../../state/entities.ts";
@@ -534,7 +536,7 @@ export const createFactoryThreadGroupsAtom = (sources: FactoryThreadGroupSources
  */
 export const factoryGroupedThreadLabel = (
   label: FactoryGroupedThreadLabel,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string => {
   switch (label.kind) {
     case "review": {
@@ -584,13 +586,13 @@ export const factoryThreadGroupShownCount = (group: FactoryThreadGroup): number 
   group.kind === "scheduledTask" ? group.threads.length + 1 : group.threads.length;
 
 /** What a scheduled task's stacked row says of its runs. */
-export const factoryScheduledRunCount = (count: number, resolve: M = mFallback): string =>
+export const factoryScheduledRunCount = (count: number, resolve: M = mSource): string =>
   resolve(
     msg`${plural({ count }, { one: part`${{ count }} run`, other: part`${{ count }} runs` })}`,
   );
 
 /** What an author row's disclosure says of the threads under it. */
-export const factoryThreadGroupCount = (count: number, resolve: M = mFallback): string =>
+export const factoryThreadGroupCount = (count: number, resolve: M = mSource): string =>
   resolve(
     msg`${plural({ count }, { one: part`${{ count }} thread`, other: part`${{ count }} threads` })}`,
   );

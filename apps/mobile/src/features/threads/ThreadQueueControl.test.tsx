@@ -1,6 +1,8 @@
-import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts";
-import { Cause, Exit } from "effect";
-import { AsyncResult } from "effect/reactivity";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import { EnvironmentId, RunId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import * as Cause from "effect/Cause";
+import * as Exit from "effect/Exit";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { act, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
@@ -55,9 +57,11 @@ vi.mock("./useThreadWorkspace", () => ({ useMissingWorkspace: () => null }));
 vi.mock("../../state/queued-run-edit", () => ({
   beginQueuedRunEdit: () => {},
   useQueuedRunEdit: () => null,
+  useQueuedRunEditSaving: () => false,
 }));
 vi.mock("../../state/query", () => ({ useEnvironmentQuery: () => ({ data: null }) }));
 vi.mock("../../state/server", () => ({ serverEnvironment: {} }));
+vi.mock("../../state/session", () => ({ useEnvironmentScope: () => true }));
 vi.mock("../../state/assets", () => ({ useAssetUrl: () => null }));
 vi.mock("../../state/atom-registry", () => ({ appAtomRegistry: { get: () => null } }));
 vi.mock("../../lib/useUniwindTheme", () => ({ useUniwindTheme: () => ({}) }));

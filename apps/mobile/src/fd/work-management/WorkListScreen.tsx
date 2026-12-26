@@ -34,7 +34,8 @@ import {
   workWaitsOnLabel,
   workItemStatus,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
+import { formatCompactRelativeTime } from "@t3tools/client-runtime/relative-time";
+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type WorkItemRef,
   type WorkItemSummary,
@@ -43,7 +44,7 @@ import {
   workItemRefString,
 } from "@t3tools/contracts/fd/work-management";
 import { type StaticScreenProps, useFocusEffect, useNavigation } from "@react-navigation/native";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, useGT, useMessages } from "gt-react-native";
 import {
   type ComponentType,
@@ -67,7 +68,6 @@ import { Notice } from "../../components/ui/Notice";
 import { RefreshControl } from "../../components/ui/RefreshControl";
 import { ScreenContent } from "../../components/ui/ScreenContent";
 import { ListFilterMenu } from "../../features/layout/workspace/ListFilterMenu";
-import { relativeTime } from "../../lib/time";
 import { useProjects, useThreadShells } from "../../state/entities";
 import { NativeScrollView } from "../../native/NativeScrollViewMarker";
 import { useEnvironmentQuery } from "../../state/query";
@@ -1050,7 +1050,7 @@ function WorkListRow({
           {RowSignal ? <RowSignal environmentId={environmentId} item={row.item} /> : null}
           {item.updatedAt ? (
             <Text className="text-2xs tabular-nums text-foreground-tertiary">
-              {relativeTime(item.updatedAt, undefined, m)}
+              {formatCompactRelativeTime(item.updatedAt, m)}
             </Text>
           ) : null}
         </View>

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Fixtures drive git against scratch folders directly.
+// oxlint-disable effecttsgo/node-builtin-import -- Fixtures drive git against scratch folders directly.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

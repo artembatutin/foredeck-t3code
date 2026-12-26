@@ -1,9 +1,10 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import type { ModelSelection, ProviderSessionId, ThreadId } from "@t3tools/contracts";
+import type { ProviderSessionId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import type * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
-import { PiAdapterV2Driver } from "@t3tools/provider-pi/server";
+import { PiAdapterDriver } from "@t3tools/provider-pi/server";
 import * as TestProviderHost from "@t3tools/provider-testing/TestProviderHost";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Cause from "effect/Cause";
@@ -32,7 +33,8 @@ export const makePiEffort = Effect.fnUntraced(function* (
   const requests: Array<Record<string, unknown>> = [];
   const state: { thinking: string | undefined; nativeId: string; failRead: boolean } = {
     thinking: "high",
-    nativeId: `native:${threadId}`,
+    // Absolute like a real session file, which the adapter would otherwise resolve.
+    nativeId: `/native/${threadId}`,
     failRead: false,
   };
   let buffer = "";
@@ -96,7 +98,7 @@ export const makePiEffort = Effect.fnUntraced(function* (
       }),
     ),
   );
-  const adapter = yield* PiAdapterV2Driver.create({
+  const adapter = yield* PiAdapterDriver.create({
     instanceId: selection.instanceId,
     displayName: undefined,
     enabled: true,
@@ -119,13 +121,13 @@ export const makePiEffort = Effect.fnUntraced(function* (
   });
   if (options.loaded)
     yield* runtime.ensureThread({ threadId, modelSelection: selection, runtimePolicy });
-  const terminals = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterV2Event>();
+  const terminals = yield* Queue.unbounded<ProviderAdapter.ProviderAdapterEvent>();
   yield* runtime.events.pipe(
     Stream.filter((event) => event.type === "turn.terminal"),
     Stream.runForEach((event) => Queue.offer(terminals, event)),
     Effect.forkScoped,
   );
-  const start = (input: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+  const start = (input: ProviderAdapter.ProviderAdapterTurnInput) =>
     runtime
       .startTurn({ ...input, runtimePolicy })
       .pipe(Effect.andThen(emit({ type: "agent_start" })));
@@ -146,7 +148,7 @@ export const makePiEffort = Effect.fnUntraced(function* (
         .map((record) => record["level"]),
     start,
     end,
-    run: (input: ProviderAdapter.ProviderAdapterV2TurnInput) =>
+    run: (input: ProviderAdapter.ProviderAdapterTurnInput) =>
       start(input).pipe(Effect.andThen(end())),
   };
 });

@@ -6,7 +6,7 @@ import {
 } from "@t3tools/client-runtime/fd/factory";
 import { T, useGT, useMessages, Var } from "gt-react";
 import { useState } from "react";
-import type { ModelSelection } from "@t3tools/contracts";
+import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 
 import {
   AlertDialog,

@@ -1,11 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import {
-  AuthSessionId,
-  AuthWorkReadScope,
-  AuthWorkWriteScope,
-  ProjectId,
-  ThreadId,
-} from "@t3tools/contracts";
+import { AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts/auth";
+import { AuthSessionId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   WORK_WS_METHODS,
   WorkError,

@@ -1,4 +1,6 @@
-import type { EnvironmentId, ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts";
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; native modules cannot load in Node. */
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import type { ReactNode } from "react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -40,8 +42,8 @@ vi.mock("../../components/ui/EmptyState", () => ({
     </header>
   ),
 }));
-vi.mock("../../components/ui/ErrorBanner", () => ({
-  ErrorBanner: ({ message }: { message: string }) => <p role="alert">{message}</p>,
+vi.mock("../settings/components/ProblemRow", () => ({
+  ProblemRow: ({ reason }: { reason: string }) => <p role="alert">{reason}</p>,
 }));
 vi.mock("../../components/ui/ListRowLayout", () => ({
   ListRowLayout: ({ label, accessory }: { label: string; accessory?: ReactNode }) => (
@@ -65,7 +67,6 @@ vi.mock("../../components/ui/ThemedSwitch", () => ({
 vi.mock("../settings/components/SettingsSection", () => ({
   SettingsSection: ({ children }: { children?: ReactNode }) => <section>{children}</section>,
 }));
-vi.mock("../../i18n/messages", () => ({ m: {} }));
 vi.mock("../../state/atom-registry", () => ({
   appAtomRegistry: { get: () => ({ settings: { providerInstances: {} } }) },
 }));
@@ -77,7 +78,8 @@ vi.mock("../../state/server", () => ({
 }));
 vi.mock("../../state/use-atom-command", () => ({ useAtomCommand: () => mutate }));
 
-import { UsageAccessCard, type UsageAccessPrompt } from "./UsageAccessCard";
+import type { UsageAccessPrompt } from "@t3tools/client-runtime/state/usage-access";
+import { UsageAccessCard } from "./UsageAccessCard";
 
 const prompt = (instanceId: string, driver: string): UsageAccessPrompt =>
   ({
@@ -127,7 +129,7 @@ describe("UsageAccessCard", () => {
     try {
       expect(card.switches()).toHaveLength(0);
       expect(card.detail()).toContain("reads these from each agent, system-wide.");
-      expect(card.detail()).not.toContain("Pick which agents to allow.");
+      expect(card.detail()).not.toContain("Pick the agents");
       expect(card.button("Allow").disabled).toBe(false);
 
       await card.press("Allow");
@@ -203,12 +205,11 @@ describe("UsageAccessCard", () => {
     }
   });
 
-  it("keeps a switch per agent and both sentences with two agents", async () => {
+  it("keeps a switch per agent with two agents", async () => {
     const card = await renderCard([prompt("claude", "claudeAgent"), prompt("codex", "codex")]);
     try {
       expect(card.switches()).toHaveLength(2);
-      expect(card.detail()).toContain("reads these from each agent, system-wide.");
-      expect(card.detail()).toContain("Pick which agents to allow.");
+      expect(card.detail()).toContain("Pick the agents whose usage Foredeck may read.");
 
       const codexSwitch = card.switches()[1] as HTMLInputElement;
       await act(async () => codexSwitch.click());

@@ -21,7 +21,8 @@ import {
   workProposalShowsTypes,
   workWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import { ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { WorkProposal, WorkProposalEntryId } from "@t3tools/contracts/fd/work-management";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages, type M } from "gt-react";

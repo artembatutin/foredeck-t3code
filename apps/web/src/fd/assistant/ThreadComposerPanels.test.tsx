@@ -1,7 +1,8 @@
 import { cloneElement, useState, type ReactElement, type ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
-import { EnvironmentId, ProjectId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
+import { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import { type ScopedThreadRef } from "@t3tools/contracts/environment";
 
 const mocks = vi.hoisted(() => ({
   read: vi.fn(),
@@ -14,7 +15,7 @@ vi.mock("gt-react", async (importOriginal) => {
   return {
     ...gt,
     useGT: () => sourceGT,
-    useMessages: () => gt.mFallback,
+    useMessages: () => gt.mSource,
     T: passthrough,
     Var: passthrough,
   };
@@ -65,7 +66,7 @@ vi.mock("../work-management", () => ({
 }));
 vi.mock("~/state/entities", () => ({
   useProjects: () => [],
-  useThreadShells: () => [],
+  useQuietThreadShells: () => [],
   useThreadShell: () => ({ projectId: "p", latestRun: null }),
 }));
 vi.mock("~/state/environments", () => ({

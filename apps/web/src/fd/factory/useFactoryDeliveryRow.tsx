@@ -5,7 +5,7 @@ import {
   factoryRowState,
   type FactoryRowStateTone,
 } from "@t3tools/client-runtime/fd/factory";
-import type { ThreadId } from "@t3tools/contracts";
+import type { ThreadId } from "@t3tools/contracts/baseSchemas";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { type ReactNode, useState } from "react";

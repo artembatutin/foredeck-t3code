@@ -1,3 +1,4 @@
+import { mSource as m } from "gt-react-native";
 import {
   FACTORY_FACT_NOT_READ,
   factoryFleet,
@@ -13,9 +14,9 @@ import {
   type FactorySummaryPart,
   factoryTitleRestatesStatus,
 } from "@t3tools/client-runtime/fd/factory";
-import type { EnvironmentId, ProjectId } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** The Work item screen's params for a row's item, so Work needs nothing from Factory. */
 export interface MobileFleetTarget {

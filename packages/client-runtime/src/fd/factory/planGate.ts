@@ -1,4 +1,4 @@
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
   FACTORY_REPLAN_NOTE_MAX_LENGTH,
   type FactoryDelivery,
@@ -12,7 +12,7 @@ import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
 import * as Cause from "effect/Cause";
 import * as Equal from "effect/Equal";
 import * as Option from "effect/Option";
-import { mFallback, msg } from "gt-i18n";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { currentDelivery, type FactoryControls } from "./model.ts";
@@ -225,7 +225,7 @@ export const factoryPlanGateActions = (
  * The reject confirmation's body. A rejected plan ends its delivery as any cancel does, and a
  * delivery at the plan gate has no children yet, so it says what a single delivery's cancel says.
  */
-export const factoryPlanRejectText = (resolve: M = mFallback): string =>
+export const factoryPlanRejectText = (resolve: M = mSource): string =>
   `${resolve(msg("No child items are created."))} ${resolve(FACTORY_CANCEL_TEXT.single)}`;
 
 /**
@@ -305,7 +305,7 @@ export type FactoryReplanRequest =
 export const factoryReplanRequest = (
   gate: FactoryPlanGate,
   note: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryReplanRequest => {
   if (!gate.offered.replan) return { _tag: "Unavailable" };
   const trimmed = note.trim();
@@ -363,7 +363,7 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 export const factoryPlanRefusal = (
   cause: Cause.Cause<unknown>,
   message: string,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): FactoryPlanRefusal => {
   const fields: Record<string, FactoryPlanTaskErrors> = {};
   const tasks: Record<string, string> = {};

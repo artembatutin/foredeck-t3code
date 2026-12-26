@@ -1,4 +1,4 @@
-import { IsoDateTime, NonNegativeInt, ProjectId } from "@t3tools/contracts";
+import { IsoDateTime, NonNegativeInt, ProjectId } from "@t3tools/contracts/baseSchemas";
 import {
   WorkSourceConfig,
   WorkSourceId,

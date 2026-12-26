@@ -1,4 +1,4 @@
-import { IsoDateTime, PositiveInt, ProjectId, ThreadId } from "@t3tools/contracts";
+import { IsoDateTime, PositiveInt, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import {
   type AgentReviewProposal,
   AgentReviewError,

@@ -3,15 +3,18 @@ import {
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
 import { type KnownTerminalSession } from "@t3tools/client-runtime/state/terminal";
-import { DEFAULT_TERMINAL_ID, type ProjectScript } from "@t3tools/contracts";
+import type { ProjectScript } from "@t3tools/contracts/project";
+import { DEFAULT_TERMINAL_ID } from "@t3tools/contracts/terminal";
 import { fileBasename, isWindowsAbsolutePath } from "@t3tools/shared/path";
+import { projectScriptMenuLabel } from "@t3tools/shared/projectScriptsCopy";
 import { nextTerminalId } from "@t3tools/shared/terminalLabels";
 import { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
 import * as Arr from "effect/Array";
 import * as Order from "effect/Order";
-import { msg } from "gt-react-native";
+import { mSource, msg } from "gt-react-native";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { AppBarMenu, AppBarMenuItem } from "../../components/ui/AppBar.types";
+import type { MessageResolver } from "../../i18n/messages";
 import { formatEnvironmentQueryError } from "../../state/query";
 
 export { resolveTerminalSessionLabel } from "@t3tools/shared/terminalLabelsCopy";
@@ -50,7 +53,7 @@ export function getTerminalStatusLabel(
     readonly status: TerminalMenuSession["status"];
     readonly hasRunningSubprocess?: boolean;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (input.status === "running") {
     return input.hasRunningSubprocess
@@ -77,7 +80,7 @@ function viewOnlyNewTerminalSubtitle(resolve: MessageResolver): string {
 /** The thread bar's Open new terminal row subtitle. */
 export function threadNewTerminalMenuSubtitle(
   input: { readonly canOperateTerminal: boolean },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return input.canOperateTerminal
     ? resolve(msg("Start another shell for this thread"))
@@ -87,7 +90,7 @@ export function threadNewTerminalMenuSubtitle(
 /** A project script row's subtitle: its command, or why a view-only connection cannot run it. */
 export function projectScriptMenuSubtitle(
   input: { readonly canOperateTerminal: boolean; readonly command: string },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   return input.canOperateTerminal
     ? input.command
@@ -96,7 +99,7 @@ export function projectScriptMenuSubtitle(
 
 export function newTerminalMenuSubtitle(
   input: { readonly canOperateTerminal: boolean; readonly workspaceRoot: string | null },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string {
   if (!input.canOperateTerminal) {
     return viewOnlyNewTerminalSubtitle(resolve);
@@ -140,7 +143,7 @@ export function buildTerminalMenuSessions(
     readonly workspaceRoot: string | null;
     readonly currentSession?: TerminalMenuSession | null;
   },
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): ReadonlyArray<TerminalMenuSession> {
   const sessionsById = new Map<string, TerminalMenuSession>();
 
@@ -222,8 +225,93 @@ export function projectScriptMenuIcon(icon: ProjectScript["icon"]) {
 /** The message for a Close terminal that failed, or null when it succeeded or was interrupted. */
 export function closeTerminalFailureMessage(
   result: AtomCommandResult<unknown, unknown>,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string | null {
   if (result._tag !== "Failure" || isAtomCommandInterrupted(result)) return null;
   return formatEnvironmentQueryError(result.cause, resolve);
+}
+
+export interface ThreadTerminalMenuInput {
+  readonly canOpenTerminal: boolean;
+  readonly canOperateTerminal: boolean;
+  readonly projectScripts: ReadonlyArray<ProjectScript>;
+  readonly terminalSessions: ReadonlyArray<TerminalMenuSession>;
+  readonly onOpenTerminal: (terminalId?: string | null) => void;
+  readonly onOpenNewTerminal: () => void;
+  readonly onRunProjectScript: (script: ProjectScript) => Promise<void>;
+}
+
+export function buildThreadTerminalMenu(
+  props: ThreadTerminalMenuInput,
+  resolve: MessageResolver = mSource,
+): AppBarMenu | null {
+  if (!props.canOpenTerminal) return null;
+  const terminalItems: AppBarMenuItem[] = [
+    ...props.terminalSessions.map((session) => ({
+      id: `terminal-${session.terminalId}`,
+      title: session.displayLabel,
+      icon: "terminal",
+      subtitle: [
+        getTerminalStatusLabel(
+          {
+            status: session.status,
+            hasRunningSubprocess: session.hasRunningSubprocess,
+          },
+          resolve,
+        ),
+        basename(session.cwd),
+      ]
+        .filter(Boolean)
+        .join(" · "),
+      onPress: () => props.onOpenTerminal(session.terminalId),
+    })),
+    {
+      id: "terminal-new",
+      title: resolve(msg("Open new terminal")),
+      icon: "plus",
+      subtitle: threadNewTerminalMenuSubtitle(props, resolve),
+      disabled: !props.canOperateTerminal,
+      onPress: props.onOpenNewTerminal,
+    },
+  ];
+  const scriptItems: AppBarMenuItem[] =
+    props.projectScripts.length > 0
+      ? props.projectScripts.map((script) => ({
+          id: `script-${script.id}`,
+          title: projectScriptMenuLabel(script, resolve),
+          icon: projectScriptMenuIcon(script.icon),
+          subtitle: projectScriptMenuSubtitle(
+            { canOperateTerminal: props.canOperateTerminal, command: script.command },
+            resolve,
+          ),
+          disabled: !props.canOperateTerminal,
+          onPress: () => void props.onRunProjectScript(script),
+        }))
+      : [
+          {
+            id: "script-none",
+            title: resolve(msg("No project scripts")),
+            icon: "play",
+            subtitle: resolve(msg("This project has no saved scripts yet")),
+            disabled: true,
+            onPress: () => {},
+          },
+        ];
+  return {
+    title: resolve(msg("Terminal")),
+    icon: "terminal",
+    separateBackground: false,
+    items: [
+      {
+        id: "terminals",
+        inline: true,
+        items: terminalItems,
+      },
+      {
+        id: "scripts",
+        inline: true,
+        items: scriptItems,
+      },
+    ],
+  };
 }

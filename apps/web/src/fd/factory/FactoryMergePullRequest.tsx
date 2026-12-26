@@ -4,15 +4,16 @@ import {
   type FactoryRepositoryRow,
 } from "@t3tools/client-runtime/fd/factory";
 import { sourceControlClients } from "@t3tools/client-runtime/source-control-clients";
-import type { EnvironmentId, ProjectId, PullRequestRef } from "@t3tools/contracts";
+import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestRef } from "@t3tools/contracts/pullRequest";
 import type { FactoryDeliveryId } from "@t3tools/contracts/fd/factory";
 import type { WorkItemRef } from "@t3tools/contracts/fd/work-management";
-import { Atom } from "effect/reactivity";
+import * as Atom from "effect/reactivity/Atom";
 import { T, select, useGT } from "gt-react";
 import { type ComponentProps, useState } from "react";
 
+import { allowedPullRequestMergeMethods } from "@t3tools/client-runtime/pull-request-actions";
 import {
-  allowedPullRequestMergeMethods,
   resolvePullRequestMergeMethod,
   resolveThreadPanelPullRequestAction,
 } from "../../components/pullRequest/pullRequestDetail.logic";
@@ -157,7 +158,7 @@ export function useFactoryMerge(input: {
   // Adjusted during render: a confirmation closes once the host no longer allows the merge.
   if (armed !== null && !mergeable) setArmed(null);
   const method = resolvePullRequestMergeMethod(
-    allowedPullRequestMergeMethods(detail),
+    detail == null ? [] : allowedPullRequestMergeMethods(detail),
     null,
     resolveProjectDefaultMergeMethod(),
     lastSelectedMergeMethod,

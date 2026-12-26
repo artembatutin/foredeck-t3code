@@ -1,8 +1,9 @@
 import { FACTORY_NEEDS_OWNER_LABEL } from "@t3tools/contracts/fd/factory";
 import type { WorkSource, WorkSourceId } from "@t3tools/contracts/fd/work-management";
 import * as Option from "effect/Option";
-import { AsyncResult, Atom } from "effect/reactivity";
-import { mFallback, msg, part, plural } from "gt-i18n";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
+import * as Atom from "effect/reactivity/Atom";
+import { mSource, msg, part, plural } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import {
@@ -50,7 +51,7 @@ export const factoryIdleCounts = (
  */
 export const factoryIdleReason = (
   counts: FactoryIdleCounts | null,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): string | null => {
   if (counts === null || counts.open === 0) return null;
   const { waitOnItem, waitOnOwner } = counts;

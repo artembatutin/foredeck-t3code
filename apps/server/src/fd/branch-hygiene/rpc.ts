@@ -1,4 +1,4 @@
-import { RpcScopeAuthorization } from "@t3tools/contracts";
+import { RpcScopeAuthorization } from "@t3tools/contracts/rpc";
 import { BRANCH_HYGIENE_WS_METHODS, BranchHygieneRpcs } from "@t3tools/contracts/fd/branch-hygiene";
 import * as Effect from "effect/Effect";
 import * as RpcGroup from "effect/rpc/RpcGroup";

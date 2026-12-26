@@ -1,12 +1,12 @@
-import { msg } from "gt-react";
-import type { PullRequestComment } from "@t3tools/contracts";
+import { msg, mSource } from "gt-react";
+import type { PullRequestComment } from "@t3tools/contracts/pullRequest";
 import type {
   CodeQualityFileAnnotations,
   CodeQualityIssue,
   CodeQualityLineCoverage,
 } from "@t3tools/contracts/fd/code-quality";
 
-import { m, type MessageResolver } from "../../i18n/messages";
+import { type MessageResolver } from "../../i18n/messages";
 /** Consecutive changed lines tests miss in the same way, shown as one mark. */
 export interface CoverageRun {
   readonly start: number;
@@ -38,7 +38,7 @@ export const coverageRuns = (
 
 export const coverageLabel = (
   { start, end, state }: CoverageRun,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
 ): string => {
   if (start === end) {
     return state === "uncovered"

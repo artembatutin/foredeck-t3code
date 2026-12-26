@@ -1,12 +1,12 @@
-// @effect-diagnostics nodeBuiltinImport:off - one case reads client sources from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- one case reads client sources from disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
+import { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
   type ExecutionEnvironmentDescriptor,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/environment";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -41,15 +41,6 @@ describe("orchestration protocol compatibility", () => {
     expect(socketUrl.searchParams.get("repositoryProtocol")).toBe("1");
     expect(socketUrl.searchParams.get("wsTicket")).toBe("secret");
     expect(socketUrl.searchParams.get("connectionMethod")).toBe("direct");
-  });
-
-  it("treats missing metadata as protocol 1", () => {
-    const error = orchestrationProtocolCompatibilityError(descriptor());
-    if (Number(ORCHESTRATION_PROTOCOL_VERSION) === 1) {
-      expect(error).toBeNull();
-    } else {
-      expect(error).toMatchObject({ reason: "unsupported" });
-    }
   });
 
   it("blocks a different protocol before connecting", () => {

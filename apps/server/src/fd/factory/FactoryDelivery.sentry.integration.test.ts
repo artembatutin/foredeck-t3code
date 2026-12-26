@@ -1,8 +1,14 @@
 import { assert, describe, it } from "@effect/vitest";
-import { AuthSettingsWriteScope, AuthWorkReadScope, AuthWorkWriteScope } from "@t3tools/contracts";
+import {
+  AuthSettingsWriteScope,
+  AuthWorkReadScope,
+  AuthWorkWriteScope,
+} from "@t3tools/contracts/auth";
 import { WorkItemId } from "@t3tools/contracts/fd/work-management";
 import * as Effect from "effect/Effect";
-import { HttpClient, type HttpClientRequest, HttpClientResponse } from "effect/http";
+import * as HttpClient from "effect/http/HttpClient";
+import type * as HttpClientRequest from "effect/http/HttpClientRequest";
+import * as HttpClientResponse from "effect/http/HttpClientResponse";
 
 import { type WorkActor, WorkService } from "../work-management/index.ts";
 import * as Factory from "./index.ts";

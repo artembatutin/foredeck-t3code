@@ -1,8 +1,14 @@
 import { FOREDECK_PRODUCT_NAME } from "@t3tools/shared/fd/branding";
 import * as DateTime from "effect/DateTime";
 
-import type { ConnectionAttemptError, ConnectionHop, SupervisorConnectionState } from "./model.ts";
-import { mFallback, msg } from "gt-i18n";
+import type {
+  ConnectionAttemptError,
+  ConnectionFailureCause,
+  ConnectionHop,
+  SupervisorConnectionState,
+} from "./model.ts";
+import { presentConnectionState } from "./presentation.ts";
+import { mSource, msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 export type ConnectionHopResult = "ok" | "failed" | "unchecked";
@@ -16,6 +22,7 @@ export interface ConnectionDiagnosisHop {
 export interface ConnectionDiagnosis {
   /** Names the part that failed, e.g. "Foredeck on Mac mini did not answer". */
   readonly headline: string;
+  readonly retryAttempt: number | null;
   readonly hops: ReadonlyArray<ConnectionDiagnosisHop>;
   readonly steps: ReadonlyArray<string>;
   readonly facts: ReadonlyArray<readonly [label: string, value: string]>;
@@ -30,7 +37,7 @@ export interface ConnectionDiagnosisInput {
 
 interface Located {
   readonly hop: ConnectionHop;
-  readonly cause: "clock_skew" | "offline" | "outdated" | null;
+  readonly cause: ConnectionFailureCause | "offline" | "outdated" | null;
   /** The failure named no hop, so the hops before this one were never probed. */
   readonly guessed?: true;
 }
@@ -62,6 +69,20 @@ function headline(
       return resolve(msg`${{ host }} runs an older ${{ product: FOREDECK_PRODUCT_NAME }}`);
     case "clock_skew":
       return resolve(msg("This device's clock is off"));
+    case "session_expired":
+      return resolve(msg`This device's session on ${{ host }} expired`);
+    case "session_revoked":
+      return resolve(msg`This device's access to ${{ host }} was revoked`);
+    case "missing_credential":
+      return resolve(
+        msg`${{ product: FOREDECK_PRODUCT_NAME }} on ${{ host }} did not receive this device's sign-in`,
+      );
+    case "dpop_proof_rejected":
+      return resolve(
+        msg`${{ product: FOREDECK_PRODUCT_NAME }} on ${{ host }} rejected this device's sign-in proof`,
+      );
+    case "server_error":
+      return resolve(msg`${{ product: FOREDECK_PRODUCT_NAME }} on ${{ host }} returned an error`);
     case null:
       break;
   }
@@ -69,7 +90,10 @@ function headline(
     case "device":
       return resolve(msg("This device could not prepare the connection"));
     case "server":
-      return failure?.reason === "authentication" || failure?.reason === "permission"
+      if (failure?.reason === "permission") {
+        return resolve(msg`This device does not have permission to access ${{ host }}`);
+      }
+      return failure?.reason === "authentication"
         ? resolve(
             msg`${{ product: FOREDECK_PRODUCT_NAME }} on ${{ host }} did not accept this device`,
           )
@@ -98,6 +122,39 @@ function steps(
           msg`Turn on automatic date and time on this device and on ${{ host }}, then retry.`,
         ),
       ];
+    case "session_expired":
+      return [
+        resolve(
+          msg`This device's session on ${{ host }} expired. Pair it again with a new pairing link from ${{ host }}.`,
+        ),
+      ];
+    case "session_revoked":
+      return [
+        resolve(
+          msg`This device's access to ${{ host }} was revoked. Pair it again with a new pairing link from ${{ host }}.`,
+        ),
+      ];
+    case "missing_credential":
+      return [
+        resolve(
+          msg`Check whether a reverse proxy in front of ${{ host }} is stripping the Authorization header, or pair this device again with a new pairing link from ${{ host }}.`,
+        ),
+      ];
+    case "dpop_proof_rejected":
+      return [
+        resolve(
+          msg`Retry. If it keeps failing, check any proxy between this device and ${{ host }}, or pair this device again.`,
+        ),
+      ];
+    case "server_error":
+      return [
+        resolve(
+          msg`Retry. If it keeps failing, restart ${{ product: FOREDECK_PRODUCT_NAME }} on ${{ host }}.`,
+        ),
+        resolve(
+          msg`If that doesn't help, copy the diagnostics and check ${{ product: FOREDECK_PRODUCT_NAME }}'s log on ${{ host }} for the trace ID.`,
+        ),
+      ];
     case null:
       break;
   }
@@ -108,6 +165,13 @@ function steps(
         resolve(msg`If it keeps failing, remove ${{ host }} from this device and add it again.`),
       ];
     case "server":
+      if (failure?.reason === "permission") {
+        return [
+          resolve(
+            msg`This device's sign-in to ${{ host }} does not grant the required access. Pair it again with a pairing link from ${{ host }} that grants the needed permissions.`,
+          ),
+        ];
+      }
       return failure?.reason === "authentication"
         ? [
             resolve(
@@ -140,7 +204,7 @@ function hopLabel(hop: ConnectionHop, host: string, resolve: M): string {
  */
 export function presentConnectionDiagnosis(
   input: ConnectionDiagnosisInput,
-  resolve: M = mFallback,
+  resolve: M = mSource,
 ): ConnectionDiagnosis | null {
   const located = locate(input);
   if (located === null) return null;
@@ -184,6 +248,8 @@ export function presentConnectionDiagnosis(
 
   return {
     headline: headline(host, located, failure, resolve),
+    retryAttempt:
+      presentConnectionState(input.state).phase === "reconnecting" ? input.state.attempt : null,
     hops,
     steps: steps(host, located, failure, resolve),
     facts,

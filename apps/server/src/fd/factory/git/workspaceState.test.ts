@@ -1,4 +1,4 @@
-// @effect-diagnostics-next-line nodeBuiltinImport:off -- the expected digest, computed independently of the module.
+// oxlint-disable-next-line effecttsgo/node-builtin-import -- the expected digest, computed independently of the module.
 import * as NodeCrypto from "node:crypto";
 
 import * as PlatformNodeCrypto from "@effect/platform-node/NodeCrypto";

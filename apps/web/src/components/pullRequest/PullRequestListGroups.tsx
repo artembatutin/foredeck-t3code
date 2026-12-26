@@ -1,4 +1,6 @@
-import type { EnvironmentId, PullRequestAction } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { PullRequestAction } from "@t3tools/contracts/pullRequest";
+import type { EnvironmentPullRequestEntry } from "@t3tools/client-runtime/pull-request-list-merge";
 import { useDeferredValue, type RefCallback } from "react";
 
 import { cn } from "~/lib/utils";
@@ -8,11 +10,7 @@ import {
   type PullRequestReason,
   pullRequestRepositoryLabels,
 } from "~/fd/pull-request-list";
-import {
-  pullRequestEntryKey,
-  scorePullRequestMatch,
-  type EnvironmentPullRequestEntry,
-} from "./pullRequestList.logic";
+import { pullRequestEntryKey, scorePullRequestMatch } from "./pullRequestList.logic";
 import { PullRequestRow, type PullRequestRowTarget } from "./PullRequestRow";
 import {
   PullRequestSpeedModeProvider,

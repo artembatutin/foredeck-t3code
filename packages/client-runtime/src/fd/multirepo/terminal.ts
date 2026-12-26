@@ -1,4 +1,4 @@
-import type { RepositoryTarget } from "@t3tools/contracts";
+import type { RepositoryTarget } from "@t3tools/contracts/fd/multirepo";
 import { resolveRepositoryFileReference } from "./fileReference.ts";
 import { repositoryWorkspace, type RepositoryProject, type RepositoryThread } from "./workspace.ts";
 

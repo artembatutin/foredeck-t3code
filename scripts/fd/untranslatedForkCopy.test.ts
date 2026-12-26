@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Exercises the real upstream catalog lookup in disposable Git repositories.
+// oxlint-disable effecttsgo/node-builtin-import -- Exercises the real upstream catalog lookup in disposable Git repositories.
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";

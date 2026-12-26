@@ -1,4 +1,4 @@
-import { RepositoryTargetError, type RepositoryTarget } from "@t3tools/contracts";
+import { RepositoryTargetError, type RepositoryTarget } from "@t3tools/contracts/fd/multirepo";
 import * as Effect from "effect/Effect";
 
 /** Called under the terminal session lock before a launch can replace an existing shell. */

@@ -18,7 +18,7 @@ const TAKES_OVER = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
  * arrive after it does, so it follows them down until it is there, time runs out, or the user
  * scrolls; until then what it reports is not where the user left it, and is not recorded.
  */
-export function keepScroll(element: HTMLElement, key: string): () => void {
+function keepScroll(element: HTMLElement, key: string): () => void {
   const place = places.get(key) ?? START;
   let restoring = true;
   let deadline: ReturnType<typeof setTimeout> | undefined;

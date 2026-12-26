@@ -1,3 +1,4 @@
+/* oxlint-disable t3code/no-mock-soup-in-tests -- written before the rule; partial layers still die on any method the case did not expect. */
 import * as Effect from "effect/Effect";
 
 import * as FactoryCommandSetup from "../FactoryCommandSetup.ts";

@@ -5,7 +5,7 @@ import {
   type WorkListResult,
   WorkSourceId,
 } from "@t3tools/contracts/fd/work-management";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vite-plus/test";
 

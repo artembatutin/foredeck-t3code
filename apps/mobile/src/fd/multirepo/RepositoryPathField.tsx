@@ -1,5 +1,5 @@
 import { repositoryPathEditable } from "@t3tools/client-runtime/fd/multirepo";
-import type { ProjectRepositoryInput } from "@t3tools/contracts";
+import type { ProjectRepositoryInput } from "@t3tools/contracts/project";
 import { AppText as Text, AppTextInput } from "../../components/ui/AppText";
 
 export function RepositoryPathField({

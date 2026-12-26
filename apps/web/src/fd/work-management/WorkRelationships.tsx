@@ -3,7 +3,7 @@ import {
   workWriteOutcome,
   type WorkWriteOutcome,
 } from "@t3tools/client-runtime/fd/work-management";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import type {
   WorkItemDetail as WorkItemDetailValue,
   WorkItemId,
