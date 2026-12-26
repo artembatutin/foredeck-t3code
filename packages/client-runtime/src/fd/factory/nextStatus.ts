@@ -2,6 +2,7 @@ import {
   type FactoryDelivery,
   type FactoryNextStatus,
   type FactoryNotStarted,
+  type FactoryQueueHolding,
   factoryCountsAgainstLimit,
 } from "@t3tools/contracts/fd/factory";
 import { type WorkItemRef, workItemRefString } from "@t3tools/contracts/fd/work-management";
@@ -27,13 +28,14 @@ export const factoryNextStatusText = (
     case "started":
       return null;
     case "nothing_ready":
-      return attempt.incomplete
+      if (!attempt.incomplete) return resolve(msg("No Ready item is labeled autopilot."));
+      return attempt.holding === undefined
         ? resolve(
             msg(
               "A Work source could not be read completely, so nothing starts. Check the source in Work.",
             ),
           )
-        : resolve(msg("No Ready item is labeled autopilot."));
+        : holdingText(attempt.holding, resolve);
     case "at_limit":
       if (ownersMove) return resolve(msg("Waiting for a delivery that needs you."));
       // Deliveries started by hand are not held to the limit, so more can be in progress.
@@ -71,6 +73,70 @@ export const factoryNextStatusText = (
       return resolve(msg`The last automatic start failed. Factory tries again at ${{ time }}.`);
     }
   }
+};
+
+/** What a task file's diagnostic code says is wrong with it, as a noun phrase; null when unknown. */
+const fileProblemText = (problem: string, resolve: M): string | null => {
+  switch (problem) {
+    case "conflict_markers":
+      return resolve(msg("unresolved merge conflict markers"));
+    case "yaml_syntax":
+    case "missing_frontmatter":
+    case "unterminated_frontmatter":
+    case "not_mapping":
+    case "duplicate_key":
+      return resolve(msg("frontmatter Work cannot read"));
+    case "missing_field":
+    case "invalid_field":
+      return resolve(msg("a missing or unusable field"));
+    case "unknown_status":
+      return resolve(msg("a status Work does not know"));
+    case "too_large":
+      return resolve(msg("larger than 1 MiB"));
+    case "symlink":
+      return resolve(msg("a symbolic link"));
+    case "duplicate_id":
+      return resolve(msg("another file has the same id"));
+    default:
+      return null;
+  }
+};
+
+/**
+ * The source, and the task file in it, that kept Factory from reading the queue whole, as one
+ * sentence beginning "Nothing starts". Two files sharing an id are both named.
+ */
+const holdingText = (holding: FactoryQueueHolding, resolve: M): string => {
+  const { source, item } = holding;
+  if (item === undefined) {
+    return resolve(
+      msg`Nothing starts: the Work source ${{ source }} could not be read completely. Check it in Work.`,
+    );
+  }
+  const [file = item.key, other] = item.files;
+  if (item.problem === "duplicate_id" && other !== undefined) {
+    return resolve(
+      msg`Nothing starts: ${{ file }} and ${{ other }} in ${{ source }} have the same id. Give one of them a new id.`,
+    );
+  }
+  const problem = fileProblemText(item.problem, resolve);
+  return problem === null
+    ? resolve(msg`Nothing starts: Work cannot read ${{ file }} in ${{ source }}. Fix it in Work.`)
+    : resolve(
+        msg`Nothing starts: Work cannot read ${{ file }} in ${{ source }} (${{ problem }}). Fix it in Work.`,
+      );
+};
+
+/**
+ * The item to open for what holds the queue: the task file Factory could not read; null when the
+ * last attempt names none.
+ */
+export const factoryQueueHoldingItem = (
+  status: FactoryNextStatus | null | undefined,
+): { readonly ref: WorkItemRef; readonly key: string } | null => {
+  const attempt = status?.attempt;
+  if (attempt?.type !== "nothing_ready" || !attempt.incomplete) return null;
+  return attempt.holding?.item ?? null;
 };
 
 /** Why a queued item did not start, as one sentence on the item. */

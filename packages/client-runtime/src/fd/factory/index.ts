@@ -137,6 +137,7 @@ export {
   factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
   factoryQueueHeldText,
+  factoryQueueHoldingItem,
   factoryUpNextReason,
 } from "./nextStatus.ts";
 export {

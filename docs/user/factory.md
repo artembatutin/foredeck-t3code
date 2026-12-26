@@ -218,7 +218,9 @@ Nothing starts while the last main check failed or one is still running, while t
 reached, when Factory cannot read a Work source's whole list, or when two or more deliveries are
 blocked for the same reason at the same stage, since a new item would likely block the same way.
 A single blocked delivery does not hold the queue. When nothing starts, the queued item and the
-Factory view's **Up next** say why. A delivery you start yourself is never held.
+Factory view's **Up next** say why. When a source or a task file in it holds the queue, Up next
+names it, and for a file what is wrong with it, such as a merge conflict marker or an id another
+file also uses; open the file from there to fix it. A delivery you start yourself is never held.
 
 A scheduled task that calls `factory_deliver` with `next: true` also starts the next Ready item,
 one per run, under the same holds. Automatic start replaces it for a backlog; keep one only for

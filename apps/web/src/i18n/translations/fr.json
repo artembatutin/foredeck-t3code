@@ -5369,8 +5369,8 @@
     ]
   ],
   "da4801d44c484970": "Les demandes de ses fils n’ont pas toutes pu être lues ; il peut donc y en avoir d’autres.",
-  "b18807aa603d1ed0": "Une source de Travail n’a pas pu être lue entièrement, donc rien ne démarre. Vérifiez la source dans Travail.",
   "f0fa0a0c046dcd49": "Aucun élément prêt ne porte le libellé autopilot.",
+  "b18807aa603d1ed0": "Une source de Travail n’a pas pu être lue entièrement, donc rien ne démarre. Vérifiez la source dans Travail.",
   "3cd964f7b6a58bc2": "En attente d’une livraison qui a besoin de vous.",
   "2047d240c2eede35": [
     "En attente de la fin des livraisons (",
@@ -5400,6 +5400,43 @@
     "."
   ],
   "dfda5cf53368e7fa": ["The last automatic start failed. Factory tries again at ", ["time"], "."],
+  "b12acd52dbd6338d": "unresolved merge conflict markers",
+  "9522a3264852b5b0": "frontmatter Work cannot read",
+  "1d4c4669ea72f7e0": "a missing or unusable field",
+  "7374e7bd036beac6": "a status Work does not know",
+  "0d9f154c384c9b03": "larger than 1 MiB",
+  "04f8499efb3ed733": "a symbolic link",
+  "169e09d0fb651365": "another file has the same id",
+  "2a8cb27c8109024f": [
+    "Nothing starts: the Work source ",
+    ["source"],
+    " could not be read completely. Check it in Work."
+  ],
+  "53d4e9163975dd41": [
+    "Nothing starts: ",
+    ["file"],
+    " and ",
+    ["other"],
+    " in ",
+    ["source"],
+    " have the same id. Give one of them a new id."
+  ],
+  "c68c8b737cc244ad": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    ". Fix it in Work."
+  ],
+  "93287366dc23b181": [
+    "Nothing starts: Work cannot read ",
+    ["file"],
+    " in ",
+    ["source"],
+    " (",
+    ["problem"],
+    "). Fix it in Work."
+  ],
   "f6497aa5fabc0b0b": "Non démarré : aucun nom de branche n’est libre pour lui. Factory réessaiera plus tard, ou quand l’élément changera.",
   "b464b103418818a1": "Non démarré : son dossier de tâche n’a pas pu être créé. Factory réessaiera plus tard, ou quand l’élément changera.",
   "7cafecc9aef7e988": "Non démarré : Travail n’a pas pu le lire. Factory réessaiera plus tard, ou quand l’élément changera.",

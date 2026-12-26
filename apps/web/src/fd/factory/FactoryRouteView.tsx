@@ -6,6 +6,7 @@ import {
   factoryFleetGroups,
   factoryIdleReason,
   factoryQueueHeldText,
+  factoryQueueHoldingItem,
   factoryUpNextReason,
 } from "@t3tools/client-runtime/fd/factory";
 import {
@@ -660,6 +661,7 @@ function UpNextList({
         ? null
         : factoryUpNextReason(nextStatus.data, deliveries, messages);
   const writable = useWorkWritable(list.environmentId, workCommands.updateItem, "items.write");
+  const holding = reason === null ? null : factoryQueueHoldingItem(nextStatus.data);
   return (
     <FactoryUpNextRows
       rows={list.rows}
@@ -667,7 +669,17 @@ function UpNextList({
       project={project}
       reason={reason}
       settings={
-        reason !== null && nextStatus.data?.attempt.type === "at_limit" ? (
+        holding !== null ? (
+          <Button
+            size="xs"
+            variant="link"
+            onClick={() => openItem(list.environmentId, list.projectId, { ref: holding.ref })}
+          >
+            <T>
+              Open <Var>{holding.key}</Var>
+            </T>
+          </Button>
+        ) : reason !== null && nextStatus.data?.attempt.type === "at_limit" ? (
           <FactorySettingsLink
             environmentId={list.environmentId}
             projectId={list.projectId}

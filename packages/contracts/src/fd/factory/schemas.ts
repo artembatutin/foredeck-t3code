@@ -1338,9 +1338,33 @@ export type FactoryMainCheckRunning = typeof FactoryMainCheckRunning.Type;
  * `FactoryService.FactoryStartNextResult`): `main_failing` met a failed main check,
  * `main_checking` one queued or running, on `commit` once read. Log paths stay on the server.
  */
+/**
+ * The source, and the task file in it, an incomplete listing stopped at. `files` are the file's
+ * name and, for an id it shares, the other files' names: never a path. `problem` is the file's
+ * diagnostic code (`conflict_markers`, `duplicate_id`, ...), never a raw error.
+ */
+export const FactoryQueueHolding = Schema.Struct({
+  sourceId: Schema.String,
+  source: Schema.String,
+  item: Schema.optionalKey(
+    Schema.Struct({
+      ref: WorkItemRef,
+      key: Schema.String,
+      files: Schema.Array(Schema.String).check(Schema.isMaxLength(8)),
+      problem: Schema.String,
+    }),
+  ),
+});
+export type FactoryQueueHolding = typeof FactoryQueueHolding.Type;
+
 export const FactoryNextAttempt = Schema.Union([
   Schema.Struct({ type: Schema.Literal("started") }),
-  Schema.Struct({ type: Schema.Literal("nothing_ready"), incomplete: Schema.Boolean }),
+  Schema.Struct({
+    type: Schema.Literal("nothing_ready"),
+    incomplete: Schema.Boolean,
+    /** What made it incomplete; absent from older servers and when it is complete. */
+    holding: ForwardCompatibleOptional(FactoryQueueHolding),
+  }),
   Schema.Struct({
     type: Schema.Literal("at_limit"),
     active: NonNegativeInt,

@@ -9,6 +9,7 @@ import {
   factoryOwnersMoveInProgress,
   factoryQueuedItemStatusText,
   factoryQueueHeldText,
+  factoryQueueHoldingItem,
   factoryUpNextReason,
 } from "./nextStatus.ts";
 import { factoryLocalTime } from "./model.ts";
@@ -35,6 +36,47 @@ describe("factoryNextStatusText", () => {
     expect(factoryNextStatusText(after({ type: "nothing_ready", incomplete: true }))).toBe(
       "A Work source could not be read completely, so nothing starts. Check the source in Work.",
     );
+  });
+
+  it("names the source and, for a task file, its name and problem", () => {
+    const sourceId = "6f9b1c2e-3d4a-4b5c-8d6e-7f8091a2b3c4" as WorkSourceId;
+    const ref = { sourceId, itemId: "fd-e00003" as WorkItemId };
+    const holding = (item?: { files: ReadonlyArray<string>; problem: string }) =>
+      after({
+        type: "nothing_ready",
+        incomplete: true,
+        holding: {
+          sourceId,
+          source: "Tasks",
+          ...(item === undefined ? {} : { item: { ref, key: "fd-e00003", ...item } }),
+        },
+      });
+    expect(factoryNextStatusText(holding())).toBe(
+      "Nothing starts: the Work source Tasks could not be read completely. Check it in Work.",
+    );
+    expect(
+      factoryNextStatusText(holding({ files: ["fd-e00003.md"], problem: "conflict_markers" })),
+    ).toBe(
+      "Nothing starts: Work cannot read fd-e00003.md in Tasks (unresolved merge conflict markers). Fix it in Work.",
+    );
+    expect(
+      factoryNextStatusText(holding({ files: ["a.md", "b.md"], problem: "duplicate_id" })),
+    ).toBe("Nothing starts: a.md and b.md in Tasks have the same id. Give one of them a new id.");
+    // A problem this client does not know, and a file an older source does not name.
+    expect(factoryNextStatusText(holding({ files: [], problem: "newer_code" }))).toBe(
+      "Nothing starts: Work cannot read fd-e00003 in Tasks. Fix it in Work.",
+    );
+    expect(factoryUpNextReason(holding({ files: ["x.md"], problem: "symlink" }), [])).toBe(
+      "nothing starts: Work cannot read x.md in Tasks (a symbolic link). Fix it in Work.",
+    );
+    expect(factoryQueueHoldingItem(holding({ files: ["x.md"], problem: "symlink" }))).toEqual({
+      ref,
+      key: "fd-e00003",
+      files: ["x.md"],
+      problem: "symlink",
+    });
+    expect(factoryQueueHoldingItem(holding())).toBeNull();
+    expect(factoryQueueHoldingItem(after({ type: "started" }))).toBeNull();
   });
 
   it("counts the deliveries in progress against the limit", () => {

@@ -1,6 +1,7 @@
 import {
   factoryNeedsOwner,
   factoryQueueHeldText,
+  factoryQueueHoldingItem,
   type FactoryUpNextList,
   factoryUpNextReason,
 } from "@t3tools/client-runtime/fd/factory";
@@ -68,6 +69,7 @@ export function FactoryUpNext({
       ? factoryUpNextReason(nextStatus.data, deliveries, messages)
       : null;
   if (held === null && reason === null && list === undefined) return null;
+  const holding = reason === null ? null : factoryQueueHoldingItem(nextStatus.data);
 
   const rows = list?.rows ?? [];
   const ready = rows.filter(({ item }) => !item.blocked);
@@ -102,6 +104,16 @@ export function FactoryUpNext({
             {gt`Up next · ${{ reason }}`}
           </Text>
         ) : null}
+        {holding === null ? null : (
+          <View className="flex-row">
+            <Button
+              tone="text"
+              size="compact"
+              label={gt`Open ${{ key: holding.key }}`}
+              onPress={() => onOpen(holding.ref)}
+            />
+          </View>
+        )}
       </View>
       {shown.map(({ item, source, before }) => (
         <UpNextRow
