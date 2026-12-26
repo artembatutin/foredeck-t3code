@@ -1064,6 +1064,41 @@ describe("factoryReviewNotes", () => {
     ]);
   });
 
+  it("shows a finding that blocked the commit as Blocking whatever its severity", () => {
+    const finding = (id: string, severity: "high" | "medium" | "low", blocking: boolean) => ({
+      id,
+      severity,
+      required: false,
+      blocking,
+      file: "src/a.ts",
+      line: 1,
+      detail: "It breaks.",
+    });
+    const review: FactoryReviewSummary = {
+      headSha: sha("a"),
+      verdict: "changes-required",
+      blocking: true,
+      findings: { high: 0, medium: 1, low: 2 },
+      reviewedAt: at(1),
+      details: {
+        findings: [
+          finding("blocked-low", "low", true),
+          finding("medium", "medium", false),
+          finding("low", "low", false),
+        ],
+        criteria: [{ criterion: 1, status: "failed", detail: "No test." }],
+        missingEvidence: [],
+        omitted: { findings: 0, criteria: 0, missingEvidence: 0 },
+      },
+    };
+    expect(factoryReviewNotes(review).notes.map(({ key, severity }) => [key, severity])).toEqual([
+      ["finding:blocked-low", "blocking"],
+      ["finding:medium", "should-fix"],
+      ["finding:low", "nit"],
+      ["criterion:1", undefined],
+    ]);
+  });
+
   it("names a finding's repository in its location when the workspace has several", () => {
     const finding = (repository: string | undefined, file: string, line: number | null) => ({
       id: `${repository ?? "single"}-${file}`,

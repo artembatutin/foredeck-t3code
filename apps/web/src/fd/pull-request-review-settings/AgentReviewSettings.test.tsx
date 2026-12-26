@@ -103,7 +103,7 @@ vi.mock("../settings-model-picker", () => ({
 vi.mock("~/providerInstances", () => ({ providerInstanceEntriesFor: () => [] }));
 vi.mock("~/state/environments", () => ({ useEnvironmentProviders: () => new Map() }));
 vi.mock("~/state/server", () => ({ EMPTY_SERVER_PROVIDERS: [] }));
-vi.mock("../pull-request-review", () => ({
+vi.mock("../review-findings", () => ({
   SEVERITIES: ["blocking", "should-fix", "nit"],
   useSeverityLabel: () => (severity: string) =>
     ({ blocking: "Blocking", "should-fix": "Should fix", nit: "Nit" })[severity],

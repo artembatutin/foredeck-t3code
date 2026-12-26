@@ -18,11 +18,13 @@ import {
   type FactoryVerifyReceiptSummary,
   factorySupport,
 } from "@t3tools/contracts/fd/factory";
+import type { AgentReviewSeverity } from "@t3tools/contracts/fd/agent-review";
 import type { WorkItemRef, WorkStatus } from "@t3tools/contracts/fd/work-management";
 import { mFallback, msg, plural, part, type Msg } from "gt-i18n";
 import type { M } from "gt-i18n";
 
 import { WORK_SETTINGS_LINK_TEXT } from "../work-management/index.ts";
+import { factoryFindingSeverity } from "./findingSeverity.ts";
 
 /**
  * Pure Factory presentation rules shared by web and mobile, so both surfaces agree on what a
@@ -1207,8 +1209,11 @@ export interface FactoryReviewNote {
    * to check" or "Missing evidence".
    */
   readonly label: string;
-  /** Whether the reviewer marked the finding required. */
-  readonly required: boolean;
+  /**
+   * The severity a finding is shown at, Blocking whenever it blocked the commit; undefined for
+   * other notes.
+   */
+  readonly severity: AgentReviewSeverity | undefined;
   /** Whether it blocks the commit: a finding at a blocking severity, or any other note. */
   readonly blocking: boolean;
   /** Where a finding points, `file:line` or the file alone; undefined for other notes. */
@@ -1264,7 +1269,7 @@ export const factoryReviewNotes = (
     ...details.findings.map((finding) => ({
       key: `finding:${finding.id}`,
       label: SEVERITY_LABELS[finding.severity],
-      required: finding.required,
+      severity: factoryFindingSeverity(finding),
       blocking: finding.blocking,
       location: findingLocation(finding, resolve),
       detail: finding.detail,
@@ -1278,7 +1283,7 @@ export const factoryReviewNotes = (
             ? msg`Criterion ${{ criterion: criterion.criterion }} checked in the pull request`
             : msg`Criterion ${{ criterion: criterion.criterion }} ${{ status: criterion.status }}`,
       ),
-      required: false,
+      severity: undefined,
       // Review leaves these to the pull request or the owner; they never block the commit.
       blocking: criterion.leftFor === undefined,
       location: undefined,
@@ -1287,7 +1292,7 @@ export const factoryReviewNotes = (
     ...details.missingEvidence.map((detail, index) => ({
       key: `missing:${index}`,
       label: resolve(msg("Missing evidence")),
-      required: false,
+      severity: undefined,
       blocking: true,
       location: undefined,
       detail,

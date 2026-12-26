@@ -35,7 +35,6 @@ import {
   AlertDialogPopup,
   AlertDialogTitle,
 } from "../../components/ui/alert-dialog";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
 import { Checkbox } from "../../components/ui/checkbox";
 import { Textarea } from "../../components/ui/textarea";
@@ -51,7 +50,6 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { useSavedPrompts } from "../saved-prompts";
 import {
-  concernFirstLine,
   concernLocation,
   concernsWithChangedLines,
   fixLandsOnAnotherAuthor,
@@ -60,7 +58,8 @@ import {
   shortSha,
   tickedConcernIds,
 } from "./logic";
-import { ConcernState, SeverityBadge, useReviewWrite, useVerdictLabel } from "./parts";
+import { NotVerifiedList, ReviewBadge, ReviewRow, SeverityBadge } from "../review-findings";
+import { ConcernState, useReviewWrite, useVerdictLabel } from "./parts";
 import {
   REVIEW_CONCERN_SURFACE_ID,
   setConcernTicked,
@@ -239,9 +238,16 @@ function ReviewCard({
         <h3 className="shrink-0 font-medium text-sm">
           {gt`Agent review · ${{ count: proposal.concerns.length }}`}
         </h3>
-        <Badge variant={proposal.verdict === "request-changes" ? "error" : "outline"}>
-          {verdictLabel(proposal.verdict)}
-        </Badge>
+        <ReviewBadge
+          tone={
+            proposal.verdict === "request-changes"
+              ? "blocking"
+              : proposal.verdict === "approve"
+                ? "success"
+                : "neutral"
+          }
+          label={verdictLabel(proposal.verdict)}
+        />
         <span className="min-w-0 truncate font-mono text-muted-foreground text-xs">
           {gt`at ${{ head: shortSha(headSha) }}`}
         </span>
@@ -332,37 +338,27 @@ function ReviewCard({
             <ul className="flex flex-wrap gap-1.5 text-xs" aria-label={gt`Checks`}>
               {proposal.checks.map((check) => (
                 <li key={check.name} aria-description={check.note || undefined}>
-                  <Badge
-                    variant={
+                  <ReviewBadge
+                    tone={
                       check.result === "passed"
                         ? "success"
                         : check.result === "failed"
-                          ? "error"
-                          : "outline"
+                          ? "blocking"
+                          : "neutral"
                     }
-                  >
-                    {check.result === "passed"
-                      ? gt`${{ name: check.name }} passed`
-                      : check.result === "failed"
-                        ? gt`${{ name: check.name }} failed`
-                        : gt`${{ name: check.name }} not run`}
-                  </Badge>
+                    label={
+                      check.result === "passed"
+                        ? gt`${{ name: check.name }} passed`
+                        : check.result === "failed"
+                          ? gt`${{ name: check.name }} failed`
+                          : gt`${{ name: check.name }} not run`
+                    }
+                  />
                 </li>
               ))}
             </ul>
           ) : null}
-          {proposal.notVerified.length > 0 ? (
-            <div className="text-muted-foreground text-xs">
-              <span className="font-medium">
-                <T>Not verified:</T>
-              </span>
-              <ul className="list-disc pl-4" aria-label={gt`Not verified`}>
-                {proposal.notVerified.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            </div>
-          ) : null}
+          <NotVerifiedList items={proposal.notVerified} />
           <ol
             className={
               proposal.concerns.length > UNSCROLLED_ROWS ? "max-h-84 overflow-y-auto" : undefined
@@ -547,48 +543,51 @@ function ConcernRow({
   const proposed = concern.state.type === "proposed";
   const discarded = concern.state.type === "discarded";
   return (
-    <li
-      data-state={concern.state.type}
-      className={`flex h-7 min-w-0 items-center gap-2 rounded-md px-1.5 text-xs ${shown ? "bg-accent text-accent-foreground" : ""} ${discarded ? "opacity-50" : ""}`}
-    >
-      {selectable && proposed ? (
-        <Checkbox
-          aria-label={gt`Include ${{ location }}`}
-          checked={ticked}
-          onCheckedChange={(checked) => onTick(checked === true)}
-        />
-      ) : null}
-      <SeverityBadge severity={concern.severity} />
-      <span className="max-w-48 shrink-0 truncate font-mono text-muted-foreground">{location}</span>
-      {changed ? (
-        <span
-          role="img"
-          aria-label={gt`Its line changed since the review`}
-          className="shrink-0 text-warning"
-        >
-          <TriangleAlertIcon className="size-3.5" />
-        </span>
-      ) : null}
-      <button
-        type="button"
-        className={`min-w-0 flex-1 truncate text-left text-sm ${discarded ? "line-through" : ""}`}
-        aria-current={shown ? "true" : undefined}
-        onClick={onShow}
-      >
-        {concernFirstLine(concern.body)}
-      </button>
-      <ConcernState threadRef={threadRef} proposal={proposal} concern={concern} />
-      {discardable && (proposed || discarded) ? (
-        <Button
-          size="icon-xs"
-          variant="ghost"
-          aria-label={discarded ? gt`Restore ${{ location }}` : gt`Discard ${{ location }}`}
-          onClick={() => onDiscard(!discarded)}
-        >
-          {discarded ? <Undo2Icon /> : <XIcon />}
-        </Button>
-      ) : null}
-    </li>
+    <ReviewRow
+      state={concern.state.type}
+      current={shown}
+      dimmed={discarded}
+      struck={discarded}
+      leading={
+        selectable && proposed ? (
+          <Checkbox
+            aria-label={gt`Include ${{ location }}`}
+            checked={ticked}
+            onCheckedChange={(checked) => onTick(checked === true)}
+          />
+        ) : null
+      }
+      badge={<SeverityBadge severity={concern.severity} />}
+      location={location}
+      mark={
+        changed ? (
+          <span
+            role="img"
+            aria-label={gt`Its line changed since the review`}
+            className="shrink-0 text-warning"
+          >
+            <TriangleAlertIcon className="size-3.5" />
+          </span>
+        ) : null
+      }
+      text={concern.body}
+      onPress={onShow}
+      trailing={
+        <>
+          <ConcernState threadRef={threadRef} proposal={proposal} concern={concern} />
+          {discardable && (proposed || discarded) ? (
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              aria-label={discarded ? gt`Restore ${{ location }}` : gt`Discard ${{ location }}`}
+              onClick={() => onDiscard(!discarded)}
+            >
+              {discarded ? <Undo2Icon /> : <XIcon />}
+            </Button>
+          ) : null}
+        </>
+      }
+    />
   );
 }
 

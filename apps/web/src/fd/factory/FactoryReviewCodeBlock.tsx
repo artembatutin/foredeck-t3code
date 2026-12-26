@@ -1,27 +1,30 @@
-import { decodeFactoryReviewBlock } from "@t3tools/client-runtime/fd/factory";
-import type {
-  FactoryAcceptanceStatus,
-  FactoryFindingSeverity,
-  FactoryReview,
-} from "@t3tools/contracts/fd/factory";
+import {
+  decodeFactoryReviewBlock,
+  factoryFindingSeverity,
+  factoryFindingsInOrder,
+} from "@t3tools/client-runtime/fd/factory";
+import type { FactoryAcceptanceStatus, FactoryReview } from "@t3tools/contracts/fd/factory";
 import { useGT } from "gt-react";
 import { BracesIcon, ListChecksIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 
 import { MarkdownCodeBlock } from "../../components/chat/MarkdownCodeBlock";
-import { Badge } from "../../components/ui/badge";
 import { Button } from "../../components/ui/button";
+import {
+  NotVerifiedList,
+  ReviewBadge,
+  type ReviewTone,
+  ReviewRow,
+  SeverityBadge,
+} from "../review-findings";
 
 type RenderFilePath = (path: string, line: number | null) => ReactNode;
 
-const SEVERITIES: ReadonlyArray<FactoryFindingSeverity> = ["high", "medium", "low"];
-const STATUS_VARIANTS = {
+const STATUS_TONES = {
   verified: "success",
-  failed: "error",
+  failed: "blocking",
   untested: "warning",
-} as const satisfies Record<FactoryAcceptanceStatus, string>;
-const CLAMP_CHARACTERS = 280;
-const CLAMP_LINES = 3;
+} as const satisfies Record<FactoryAcceptanceStatus, ReviewTone>;
 
 /**
  * A closed ```json block: a Factory review renders as a card with a JSON toggle back to
@@ -82,112 +85,84 @@ function ReviewCard({
   renderFilePath: RenderFilePath;
 }) {
   const gt = useGT();
-  const severityHeading = (severity: FactoryFindingSeverity, count: number) => {
-    switch (severity) {
-      case "high":
-        return gt`High severity (${{ count }})`;
-      case "medium":
-        return gt`Medium severity (${{ count }})`;
-      case "low":
-        return gt`Low severity (${{ count }})`;
-    }
-  };
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set());
+  const toggle = (key: string) =>
+    setToggled((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   const statusLabels: Record<FactoryAcceptanceStatus, string> = {
     verified: gt`Verified`,
     failed: gt({ context: "acceptance status" })`Failed`,
     untested: gt`Untested`,
   };
   return (
-    <div className="flex flex-col gap-4 px-3 pt-2 pb-3 text-sm">
+    <div className="flex flex-col gap-3 px-3 pt-2 pb-3 text-sm">
       <div className="flex items-center gap-2">
         <span className="font-medium">{gt`Factory review`}</span>
         {review.verdict === "pass" ? (
-          <Badge variant="success">{gt({ context: "review verdict" })`Pass`}</Badge>
+          <ReviewBadge tone="success" label={gt({ context: "review verdict" })`Pass`} />
         ) : (
-          <Badge variant="error">{gt`Changes required`}</Badge>
+          <ReviewBadge tone="blocking" label={gt`Changes required`} />
         )}
       </div>
-      {SEVERITIES.map((severity) => {
-        const findings = review.findings.filter((finding) => finding.severity === severity);
-        if (findings.length === 0) return null;
-        return (
-          <section key={severity} className="flex flex-col gap-2">
-            <h4 className="text-xs font-medium text-muted-foreground">
-              {severityHeading(severity, findings.length)}
-            </h4>
-            <ul className="flex flex-col gap-2">
-              {findings.map((finding) => (
-                <li key={finding.id} className="flex flex-col gap-1">
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <Badge variant={finding.required ? "warning" : "outline"}>
-                      {finding.required ? gt`Required` : gt`Optional`}
-                    </Badge>
-                    {renderFilePath(finding.file, finding.line)}
-                  </div>
-                  <ClampedText text={finding.detail} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      {review.findings.length > 0 ? (
+        <ol aria-label={gt`Findings`}>
+          {factoryFindingsInOrder(review.findings).map((finding) => {
+            const key = `finding:${finding.id}`;
+            return (
+              <ReviewRow
+                key={key}
+                badge={<SeverityBadge severity={factoryFindingSeverity(finding)} />}
+                location={renderFilePath(finding.file, finding.line)}
+                text={finding.detail}
+                expanded={toggled.has(key)}
+                onPress={() => toggle(key)}
+              />
+            );
+          })}
+        </ol>
+      ) : null}
       {review.acceptance.length > 0 ? (
-        <section className="flex flex-col gap-2">
+        <section className="flex flex-col gap-1">
           <h4 className="text-xs font-medium text-muted-foreground">{gt`Acceptance`}</h4>
-          <ul className="flex flex-col gap-2">
-            {review.acceptance.map((entry) => (
-              <li key={entry.criterion} className="flex flex-col gap-1">
-                <div className="flex min-w-0 items-start gap-2">
-                  <span className="shrink-0 font-mono text-xs text-muted-foreground tabular-nums">
-                    {entry.criterion}.
-                  </span>
-                  <span className="min-w-0 flex-1">{entry.requirement ?? null}</span>
-                  <Badge variant={STATUS_VARIANTS[entry.status]}>
-                    {statusLabels[entry.status]}
-                  </Badge>
-                </div>
-                <ClampedText text={entry.evidence} />
-                {entry.paths.length > 0 ? (
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                    {entry.paths.map((path) => (
-                      <span key={path}>{renderFilePath(path, null)}</span>
-                    ))}
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
+          <ol aria-label={gt`Acceptance`}>
+            {review.acceptance.map((entry) => {
+              const key = `criterion:${entry.criterion}`;
+              // A criterion that did not pass starts open; choosing it flips that.
+              const expanded = toggled.has(key) !== (entry.status !== "verified");
+              return (
+                <ReviewRow
+                  key={key}
+                  badge={
+                    <ReviewBadge
+                      tone={STATUS_TONES[entry.status]}
+                      label={statusLabels[entry.status]}
+                    />
+                  }
+                  location={`${entry.criterion}.`}
+                  text={entry.requirement ?? entry.evidence}
+                  expanded={expanded}
+                  onPress={() => toggle(key)}
+                >
+                  {entry.requirement === undefined ? null : (
+                    <p className="whitespace-pre-wrap break-words">{entry.evidence}</p>
+                  )}
+                  {entry.paths.length > 0 ? (
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      {entry.paths.map((path) => (
+                        <span key={path}>{renderFilePath(path, null)}</span>
+                      ))}
+                    </div>
+                  ) : null}
+                </ReviewRow>
+              );
+            })}
+          </ol>
         </section>
       ) : null}
-      {review.missing_evidence.length > 0 ? (
-        <section className="flex flex-col gap-2">
-          <h4 className="text-xs font-medium text-muted-foreground">{gt`Missing evidence`}</h4>
-          <ul className="flex list-disc flex-col gap-1 ps-5">
-            {review.missing_evidence.map((missing) => (
-              <li key={missing}>
-                <ClampedText text={missing} />
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-    </div>
-  );
-}
-
-function ClampedText({ text }: { text: string }) {
-  const gt = useGT();
-  const [expanded, setExpanded] = useState(false);
-  const long = text.length > CLAMP_CHARACTERS || text.split("\n").length > CLAMP_LINES;
-  const clamped = long && !expanded;
-  return (
-    <div className="flex flex-col items-start text-muted-foreground">
-      <p className={clamped ? "line-clamp-3 whitespace-pre-wrap" : "whitespace-pre-wrap"}>{text}</p>
-      {long ? (
-        <Button type="button" variant="link" size="xs" onClick={() => setExpanded(!expanded)}>
-          {expanded ? gt`Show less` : gt`Show more`}
-        </Button>
-      ) : null}
+      <NotVerifiedList items={review.missing_evidence} />
     </div>
   );
 }

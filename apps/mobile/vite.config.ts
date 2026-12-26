@@ -104,6 +104,7 @@ const reactTests = [
   "src/fd/factory/FactoryQueueBlock.test.tsx",
   "src/fd/factory/FactoryRepositoryList.test.tsx",
   "src/fd/factory/FactoryReviewNotes.test.tsx",
+  "src/fd/factory-review-block/FactoryReviewCodeBlock.test.tsx",
   "src/fd/factory/FactorySettingsScreen.test.tsx",
   "src/fd/factory/FactoryStartAction.test.tsx",
   "src/fd/factory/FactoryThreadGroup.test.tsx",

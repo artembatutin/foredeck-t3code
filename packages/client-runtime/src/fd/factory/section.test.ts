@@ -21,7 +21,6 @@ import {
   factoryDetailsFold,
   factoryDeliveryInProgress,
   factoryExecutionView,
-  factoryNoteFolds,
   type FactoryPullRequestThread,
   factoryQueueState,
   factoryStageStrip,
@@ -438,7 +437,7 @@ describe("factoryDeliveryView", () => {
           {
             key: "finding:no-header",
             label: "High",
-            required: true,
+            severity: "blocking",
             blocking: true,
             location: "src/export.ts:12",
             detail: "The export writes no header row.",
@@ -446,7 +445,7 @@ describe("factoryDeliveryView", () => {
           {
             key: "finding:slow-join",
             label: "Medium",
-            required: false,
+            severity: "should-fix",
             blocking: false,
             location: "src/query.ts",
             detail: "<b>joins</b> every row",
@@ -454,7 +453,7 @@ describe("factoryDeliveryView", () => {
           {
             key: "criterion:2",
             label: "Criterion 2 failed",
-            required: false,
+            severity: undefined,
             blocking: true,
             location: undefined,
             detail: "A comma splits the row.",
@@ -462,7 +461,7 @@ describe("factoryDeliveryView", () => {
           {
             key: "missing:0",
             label: "Missing evidence",
-            required: false,
+            severity: undefined,
             blocking: true,
             location: undefined,
             detail: "No test exports an empty table.",
@@ -718,14 +717,6 @@ describe("the stage history", () => {
       "In progress",
       "1 fix",
     ]);
-  });
-
-  it("cuts a note longer than three lines, by its line breaks or its length", () => {
-    expect(factoryNoteFolds("Short.")).toBe(false);
-    expect(factoryNoteFolds("one\ntwo\nthree")).toBe(false);
-    expect(factoryNoteFolds("one\ntwo\nthree\nfour")).toBe(true);
-    expect(factoryNoteFolds("x".repeat(200))).toBe(false);
-    expect(factoryNoteFolds("x".repeat(201))).toBe(true);
   });
 
   it("lists a server's stage without attempts as one line holding all its evidence", () => {

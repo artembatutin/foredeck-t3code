@@ -1,8 +1,8 @@
-import { factoryNoteFolds, type FactoryReviewNote } from "@t3tools/client-runtime/fd/factory";
+import type { FactoryReviewNote } from "@t3tools/client-runtime/fd/factory";
 import { T, useGT, Var } from "gt-react";
 import { useState } from "react";
 
-import { cn } from "../../lib/utils";
+import { ReviewRow, SeverityBadge } from "../review-findings";
 import type { FactoryReviewLine } from "./itemSection";
 
 /**
@@ -26,47 +26,38 @@ export function ReviewEvidence({ review }: { readonly review: FactoryReviewLine 
 }
 
 /**
- * What a review raised, as plain text: severity, location and the reviewer's words. Never
- * rendered as HTML or Markdown.
+ * What a review raised, one row each: a finding by its shown severity and location, any other
+ * note by its label, Blocking when it blocks. Choosing a row opens its words in place.
  */
 export function ReviewNotesList({ notes }: { readonly notes: ReadonlyArray<FactoryReviewNote> }) {
   const gt = useGT();
+  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   if (notes.length === 0) return null;
+  const toggle = (key: string) =>
+    setOpen((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
   return (
-    <ul className="space-y-1 ps-3" aria-label={gt`Review findings`}>
+    <ul className="ps-3" aria-label={gt`Review findings`}>
       {notes.map((note) => (
-        <li key={note.key}>
-          <p>
-            <span className="font-medium">{note.label}</span>
-            {note.required ? ` · ${gt({ context: "review finding" })`Required`}` : null}
-            {note.blocking ? ` · ${gt({ context: "review finding" })`Blocking`}` : null}
-            {note.location !== undefined ? (
-              <span className="font-mono text-muted-foreground"> {note.location}</span>
-            ) : null}
-          </p>
-          <ReviewNoteDetail detail={note.detail} />
-        </li>
+        <ReviewRow
+          key={note.key}
+          badge={
+            note.severity !== undefined ? (
+              <SeverityBadge severity={note.severity} />
+            ) : note.blocking ? (
+              <SeverityBadge severity="blocking" />
+            ) : null
+          }
+          {...(note.severity === undefined ? { label: note.label } : {})}
+          {...(note.location === undefined ? {} : { location: note.location })}
+          text={note.detail}
+          expanded={open.has(note.key)}
+          onPress={() => toggle(note.key)}
+        />
       ))}
     </ul>
-  );
-}
-
-/** A note's words, cut to three lines with "more" when long; "more" opens it in place. */
-function ReviewNoteDetail({ detail }: { readonly detail: string }) {
-  const [shown, setShown] = useState(false);
-  const folded = !shown && factoryNoteFolds(detail);
-  return (
-    <>
-      <p className={cn("whitespace-pre-wrap break-words", folded && "line-clamp-3")}>{detail}</p>
-      {folded ? (
-        <button
-          type="button"
-          className="rounded-sm text-muted-foreground underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          onClick={() => setShown(true)}
-        >
-          <T context="opens the rest of a cut review note">more</T>
-        </button>
-      ) : null}
-    </>
   );
 }
