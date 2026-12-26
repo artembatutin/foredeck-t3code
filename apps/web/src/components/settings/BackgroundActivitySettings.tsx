@@ -225,7 +225,7 @@ function BackgroundActivityAdvancedDialog({
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   <T>
                     Refresh provider availability, versions, and auth state. Model catalog updates
-                    follow Provider update checks.
+                    follow Provider update checks. 0 turns it off.
                   </T>
                 </p>
               </div>
@@ -386,14 +386,14 @@ export function BackgroundActivitySettingsRow() {
   const resolvedBackgroundActivity = resolveServerBackgroundActivitySettings(settings);
   const activeBackgroundActivityProfile = resolvedBackgroundActivity.profile;
   const backgroundActivityProfileOption = resolveBackgroundActivityProfileOption(settings);
-  const backgroundActivityDescription =
-    backgroundActivityProfileOption === "advanced"
+  const backgroundActivityDescription = mixedBackgroundActivity
+    ? gt`The selected environments use different profiles. Choose one to set it on all of them.`
+    : backgroundActivityProfileOption === "advanced"
       ? gt`Uses custom intervals. Shared policy: ${{ profile: m(BACKGROUND_ACTIVITY_PROFILE_LABELS[activeBackgroundActivityProfile]) }}.`
       : m(BACKGROUND_ACTIVITY_PROFILE_DESCRIPTIONS[resolvedBackgroundActivity.profile]);
-  const canResetBackgroundActivity = !Equal.equals(
-    settings.backgroundActivity,
-    DEFAULT_UNIFIED_SETTINGS.backgroundActivity,
-  );
+  const canResetBackgroundActivity =
+    mixedBackgroundActivity ||
+    !Equal.equals(settings.backgroundActivity, DEFAULT_UNIFIED_SETTINGS.backgroundActivity);
 
   return (
     <SettingsRow
