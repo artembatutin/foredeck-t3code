@@ -20140,6 +20140,7 @@
     ["tier"],
     ", not your hardware. Select languages for balanced recommendations."
   ],
+  "f322c50ed35dce57": "This connection can view transcription models but cannot change them.",
   "09239b357ef4f844": ["Filter by language: ", ["languagesLabel"]],
   "8718916fbebbc891": "Search languages",
   "77dce8bc4cb85009": "Browse models by language",

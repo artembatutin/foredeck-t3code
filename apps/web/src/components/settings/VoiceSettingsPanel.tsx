@@ -801,6 +801,7 @@ function useVoiceModels(prepared: PreparedConnection | null) {
     retry,
     run,
     controlsDisabled: busy || downloading || !canManage,
+    canManage,
     canCancel: canManage && !busy,
     requestedDownload,
   };
@@ -933,7 +934,17 @@ function SpeechModelBrowser(props: {
   const locale = useLocale();
   const {
     prepared,
-    catalog: { status, row, retry, models, run, controlsDisabled, canCancel, requestedDownload },
+    catalog: {
+      status,
+      row,
+      retry,
+      models,
+      run,
+      controlsDisabled,
+      canManage,
+      canCancel,
+      requestedDownload,
+    },
   } = props;
   const [search, setSearch] = useState("");
   const [sort, setSort] = useState<SpeechModelSort>("recommended");
@@ -1014,6 +1025,11 @@ function SpeechModelBrowser(props: {
       description={gt`Grades and seconds per 30 s use Handy’s reference ${{ tier: status.benchmarkTier === "cpu" ? "CPU" : "GPU" }}, not your hardware. Select languages for balanced recommendations.`}
       className="@container/voice-models"
     >
+      {canManage ? null : (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {gt`This connection can view transcription models but cannot change them.`}
+        </p>
+      )}
       <div className="mt-3 flex min-w-0 gap-2">
         <InputGroup className="min-w-0 flex-1 **:[input]:h-9 sm:**:[input]:h-8">
           <InputGroupAddon>

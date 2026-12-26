@@ -19072,6 +19072,7 @@
     ["tier"],
     "，而非你的硬件。选择语言以获取均衡的推荐。"
   ],
+  "f322c50ed35dce57": "This connection can view transcription models but cannot change them.",
   "09239b357ef4f844": ["按语言筛选：", ["languagesLabel"]],
   "8718916fbebbc891": "搜索语言",
   "77dce8bc4cb85009": "按语言浏览模型",

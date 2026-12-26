@@ -21778,6 +21778,7 @@
     ["tier"],
     " Handy, а не на вашем оборудовании. Выберите языки, чтобы получить сбалансированные рекомендации."
   ],
+  "f322c50ed35dce57": "This connection can view transcription models but cannot change them.",
   "09239b357ef4f844": ["Фильтр по языку: ", ["languagesLabel"]],
   "8718916fbebbc891": "Поиск языков",
   "77dce8bc4cb85009": "Просмотр моделей по языку",

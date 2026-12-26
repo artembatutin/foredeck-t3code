@@ -19569,6 +19569,7 @@
     ["tier"],
     " に基づきます。言語を選択すると、バランスの取れた推奨が表示されます。"
   ],
+  "f322c50ed35dce57": "This connection can view transcription models but cannot change them.",
   "09239b357ef4f844": ["言語で絞り込む: ", ["languagesLabel"]],
   "8718916fbebbc891": "言語を検索",
   "77dce8bc4cb85009": "言語別にモデルを表示",

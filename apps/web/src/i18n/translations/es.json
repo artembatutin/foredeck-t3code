@@ -20404,6 +20404,7 @@
     ["tier"],
     " de referencia de Handy, no en tu hardware. Selecciona idiomas para obtener recomendaciones equilibradas."
   ],
+  "f322c50ed35dce57": "This connection can view transcription models but cannot change them.",
   "09239b357ef4f844": ["Filtrar por idioma: ", ["languagesLabel"]],
   "8718916fbebbc891": "Buscar idiomas",
   "77dce8bc4cb85009": "Explorar modelos por idioma",
