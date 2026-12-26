@@ -6744,6 +6744,16 @@
   "5ca5c561a62a5daf": "Procurando arquivos ignorados…",
   "1332d1f048ab4a23": "Nenhum arquivo ignorado corresponde.",
   "6f7e44be914c0df1": "Nenhum arquivo ignorado para copiar.",
+  "ca122e62c79f67c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Up to ", ["count"], " file can be copied. Uncheck one to pick another."],
+        "other": ["Up to ", ["count"], " files can be copied. Uncheck one to pick another."]
+      }
+    ]
+  ],
   "f60a537cb7fe8969": [
     [
       "count",
@@ -7027,6 +7037,7 @@
   "775104da56d9c000": "Informe o caminho (ex.: ~/projects/my-app)",
   "68c3690b2351b448": "Informe a URL de clone do Git",
   "5b6e3b63f0dad1df": ["Informe o repositório do ", ["source"], " (", ["hint"], ")"],
+  "a6eca6c52b605d23": "Esta thread não tem itens vinculados.",
   "f24a9891c7178b0b": "Mudar tema",
   "aecd9dc9516169d2": "Seletor de arquivos",
   "864582083b8105a8": "Pesquisar no conteúdo do projeto",
@@ -8032,7 +8043,6 @@
   "102c7f0fb471514a": "Os arquivos só estão disponíveis com um projeto aberto.",
   "f50dec606ae09c8d": "O diff só está disponível para threads do servidor em repositórios Git.",
   "8bd90cda18ebade3": "O branch desta thread ainda não tem pull request.",
-  "a6eca6c52b605d23": "Esta thread não tem itens vinculados.",
   "7c0ef22b4d86d3b2": "Os dispositivos só estão disponíveis a partir de uma thread.",
   "55c60f20f43cc38d": "Disponível só no app para desktop.",
   "867cd06c54968cc5": "Disponível com um projeto aberto.",
@@ -17164,6 +17174,7 @@
   "f9acaf4dcbd2ad74": "Remover condição",
   "5e4f65d543e41b85": "Remover grupo e as condições dele",
   "d53e5e16b5632f2a": "Use variáveis com !, &&, || e parênteses.",
+  "5cc061b32f25fe0a": "Não atribuído",
   "e0d104c2adfd66b8": "Personalizado",
   "962a7e8880b61bed": "Projeto",
   "f5293dc1049d47c1": "Editor de mensagens",
@@ -17265,7 +17276,6 @@
   "f6000f71c73b475d": "Sempre",
   "43f352fb68f0096a": "Expressão when",
   "9ccdc3db777ed5db": ["Editar atalho de ", ["command"], ": ", ["shortcut"]],
-  "5cc061b32f25fe0a": "Não atribuído",
   "8ef4d5c2e49aae58": ["Atalho de teclado de ", ["command"]],
   "4f66e4567e415898": ["Ações de ", ["command"]],
   "d5c70a1cfaa5abc5": "Remover atribuição",

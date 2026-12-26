@@ -6799,6 +6799,16 @@
   "5ca5c561a62a5daf": "Ignorierte Dateien werden gesucht…",
   "1332d1f048ab4a23": "Keine passenden ignorierten Dateien.",
   "6f7e44be914c0df1": "Keine ignorierten Dateien zum Kopieren.",
+  "ca122e62c79f67c1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Up to ", ["count"], " file can be copied. Uncheck one to pick another."],
+        "other": ["Up to ", ["count"], " files can be copied. Uncheck one to pick another."]
+      }
+    ]
+  ],
   "f60a537cb7fe8969": [
     [
       "count",
@@ -7080,6 +7090,7 @@
   "775104da56d9c000": "Pfad eingeben (z. B. ~/projects/my-app)",
   "68c3690b2351b448": "Git-Klon-URL eingeben",
   "5b6e3b63f0dad1df": [["source"], "-Repository eingeben (", ["hint"], ")"],
+  "a6eca6c52b605d23": "Dieser Thread hat keine verknüpften Elemente.",
   "f24a9891c7178b0b": "Design ändern",
   "aecd9dc9516169d2": "Dateiauswahl",
   "864582083b8105a8": "Projektinhalte durchsuchen",
@@ -8074,7 +8085,6 @@
   "102c7f0fb471514a": "Dateien sind nur verfügbar, wenn ein Projekt geöffnet ist.",
   "f50dec606ae09c8d": "Diffs sind nur für Server-Threads in Git-Repositorys verfügbar.",
   "8bd90cda18ebade3": "Der Branch dieses Threads hat noch keinen Pull Request.",
-  "a6eca6c52b605d23": "Dieser Thread hat keine verknüpften Elemente.",
   "7c0ef22b4d86d3b2": "Geräte sind nur aus einem Thread verfügbar.",
   "55c60f20f43cc38d": "Nur in der Desktop-App verfügbar.",
   "867cd06c54968cc5": "Verfügbar, wenn ein Projekt geöffnet ist.",
@@ -17194,6 +17204,7 @@
   "f9acaf4dcbd2ad74": "Bedingung entfernen",
   "5e4f65d543e41b85": "Gruppe und ihre Bedingungen entfernen",
   "d53e5e16b5632f2a": "Verwende Variablen mit !, &&, || und Klammern.",
+  "5cc061b32f25fe0a": "Nicht zugewiesen",
   "e0d104c2adfd66b8": "Benutzerdefiniert",
   "962a7e8880b61bed": "Projekt",
   "f5293dc1049d47c1": "Eingabefeld",
@@ -17295,7 +17306,6 @@
   "f6000f71c73b475d": "Immer",
   "43f352fb68f0096a": "When-Ausdruck",
   "9ccdc3db777ed5db": ["Tastenkürzel für ", ["command"], " bearbeiten: ", ["shortcut"]],
-  "5cc061b32f25fe0a": "Nicht zugewiesen",
   "8ef4d5c2e49aae58": ["Tastenkürzel für ", ["command"]],
   "4f66e4567e415898": ["Aktionen für ", ["command"]],
   "d5c70a1cfaa5abc5": "Zuweisung aufheben",
