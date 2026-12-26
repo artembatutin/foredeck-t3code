@@ -180,6 +180,53 @@ it("clears a failed Test connection's error on Cancel", async () => {
   expect(alerts(page)).toHaveLength(0);
 });
 
+const held = () => {
+  let settle: (result: unknown) => void = () => {};
+  const promise = new Promise((resolve) => {
+    settle = resolve;
+  });
+  return { promise, settle: (result: unknown) => act(async () => settle(result)) };
+};
+
+it.each([
+  ["succeeds", { _tag: "Success", value: { ok: true, message: "Quality gate found." } }],
+  ["fails", { _tag: "Failure", cause: null }],
+])("shows nothing when a Test connection that %s answers after Cancel", async (_, result) => {
+  const request = held();
+  mocks.test.mockReturnValue(request.promise);
+  const page = await render();
+  await click(page, "Edit");
+  await click(page, "Test connection");
+  expect(button(page, "Cancel").props.disabled).toBeFalsy();
+  await click(page, "Cancel");
+  await request.settle(result);
+  expect(alerts(page)).toHaveLength(0);
+  expect(inputs(page)).toHaveLength(0);
+});
+
+it("shows a held Test connection's answer when the form is still open", async () => {
+  const request = held();
+  mocks.test.mockReturnValue(request.promise);
+  const page = await render();
+  await click(page, "Edit");
+  await click(page, "Test connection");
+  await request.settle({ _tag: "Success", value: { ok: true, message: "Quality gate found." } });
+  expect(alerts(page).map(textOf)).toEqual(["Quality gate found."]);
+});
+
+it("still says Connected when a Save answers after Cancel", async () => {
+  const request = held();
+  mocks.save.mockReturnValue(request.promise);
+  const page = await render();
+  await click(page, "Edit");
+  await act(async () =>
+    page.root.find((node) => node.type === "form").props.onSubmit({ preventDefault() {} }),
+  );
+  await click(page, "Cancel");
+  await request.settle({ _tag: "Success", value: undefined });
+  expect(alerts(page).map(textOf)).toEqual(["Connected."]);
+});
+
 it("saves the typed project key", async () => {
   mocks.save.mockResolvedValue({ _tag: "Success", value: undefined });
   const page = await render();
