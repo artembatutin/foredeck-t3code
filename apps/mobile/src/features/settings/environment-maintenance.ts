@@ -49,6 +49,18 @@ export function canUpdateEnvironmentProvider(provider: ServerProvider) {
   );
 }
 
+/**
+ * Whether a provider offers the Update row, says this connection cannot update it, or neither.
+ * `canManageProviders` is undefined until the host has answered, so neither shows meanwhile.
+ */
+export function environmentProviderUpdateOffer(
+  provider: ServerProvider,
+  canManageProviders: boolean | undefined,
+): "update" | "cannot-manage" | null {
+  if (canManageProviders === undefined || !canUpdateEnvironmentProvider(provider)) return null;
+  return canManageProviders ? "update" : "cannot-manage";
+}
+
 const Release = Schema.Struct({
   tag_name: Schema.String,
   draft: Schema.optionalKey(Schema.Boolean),

@@ -28,7 +28,12 @@ import { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
-import { environmentSession, useEnvironmentScope, readEnvironmentScope } from "../../state/session";
+import {
+  environmentSession,
+  readEnvironmentScope,
+  useEnvironmentScope,
+  useEnvironmentScopeDenied,
+} from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useRemoteConnections } from "../../state/use-remote-environment-registry";
 import { ConnectionEnvironmentRow } from "../connection/ConnectionEnvironmentRow";
@@ -42,6 +47,7 @@ import { SettingsSection } from "./components/SettingsSection";
 import {
   canMaintainEnvironment,
   canUpdateEnvironmentProvider,
+  environmentProviderUpdateOffer,
   supportsEnvironmentUpdate,
 } from "./environment-maintenance";
 import { environmentReleaseCheckAtom, releaseCheckValue } from "./environmentUpdateCheck";
@@ -98,6 +104,15 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
         provider.updateState?.status === "running" || provider.updateState?.status === "queued",
     ) ?? false;
   const canManageProviders = useEnvironmentScope(environmentId, AuthProvidersManageScope);
+  const providerManagementDenied = useEnvironmentScopeDenied(
+    environmentId,
+    AuthProvidersManageScope,
+  );
+  const providerManagement = canManageProviders
+    ? true
+    : providerManagementDenied
+      ? false
+      : undefined;
   const canRead = useEnvironmentScope(environmentId, AuthOrchestrationReadScope);
   const busy = !connected || pending !== null || running || providerBusy;
   const disabled = !allowed || busy;
@@ -413,12 +428,19 @@ function EnvironmentDetail({ environmentId }: { readonly environmentId: Environm
                               <T>Update this provider on the environment's machine.</T>
                             </Text>
                           ) : null}
+                          {environmentProviderUpdateOffer(provider, providerManagement) ===
+                          "cannot-manage" ? (
+                            <Text className="text-sm text-foreground-muted">
+                              <T>This connection cannot update providers.</T>
+                            </Text>
+                          ) : null}
                         </View>
-                        {canUpdateEnvironmentProvider(provider) ? (
+                        {environmentProviderUpdateOffer(provider, providerManagement) ===
+                        "update" ? (
                           <SettingsActionRow
                             icon="arrow.up.circle"
                             label={gt`Update ${{ provider: provider.displayName ?? provider.driver }}`}
-                            disabled={busy || !canManageProviders}
+                            disabled={busy}
                             loading={pending === provider.instanceId}
                             onPress={() => requestProviderUpdate(provider)}
                           />

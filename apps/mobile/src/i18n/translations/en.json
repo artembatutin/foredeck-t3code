@@ -10742,6 +10742,7 @@
     }
   ],
   "d3284a7eb4a66f1b": "Update this provider on the environment's machine.",
+  "f0c5b61c06dc7d14": "This connection cannot update providers.",
   "0dba4d3b48f689c8": "Queue",
   "956651298f452ba0": "Your message waits and runs after the current turn finishes.",
   "e36ec1053d6d6d48": "Steer",

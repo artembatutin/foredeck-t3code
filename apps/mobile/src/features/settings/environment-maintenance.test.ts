@@ -1,7 +1,16 @@
-import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  ProviderDriverKind,
+  ProviderInstanceId,
+  type ServerProvider,
+} from "@t3tools/contracts";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
-import { canMaintainEnvironment, findEnvironmentUpdate } from "./environment-maintenance";
+import {
+  canMaintainEnvironment,
+  environmentProviderUpdateOffer,
+  findEnvironmentUpdate,
+} from "./environment-maintenance";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -52,6 +61,57 @@ describe("environment maintenance access", () => {
       ).toBe(expected);
     },
   );
+});
+
+describe("environment provider update offer", () => {
+  const checkedAt = "2026-12-26T10:00:00.000Z";
+  const behind: ServerProvider = {
+    instanceId: ProviderInstanceId.make("codex"),
+    driver: ProviderDriverKind.make("codex"),
+    enabled: true,
+    installed: true,
+    version: "1.0.0",
+    status: "ready",
+    auth: { status: "authenticated" },
+    checkedAt,
+    models: [],
+    slashCommands: [],
+    skills: [],
+    versionAdvisory: {
+      status: "behind_latest",
+      currentVersion: "1.0.0",
+      latestVersion: "1.1.0",
+      updateCommand: "npm install -g provider",
+      canUpdate: true,
+      checkedAt,
+      message: "Update available.",
+    },
+  };
+  const notInstalled: ServerProvider = { ...behind, installed: false, version: null };
+
+  it("offers the Update row to a connection that can manage providers", () => {
+    expect(environmentProviderUpdateOffer(behind, true)).toBe("update");
+  });
+
+  it("says a connection that cannot manage providers cannot update them", () => {
+    expect(environmentProviderUpdateOffer(behind, false)).toBe("cannot-manage");
+  });
+
+  it.each([true, false])(
+    "offers neither for a provider that cannot be updated (manage: %s)",
+    (canManage) => {
+      expect(environmentProviderUpdateOffer(notInstalled, canManage)).toBeNull();
+      const machineOnly: ServerProvider = {
+        ...behind,
+        versionAdvisory: { ...behind.versionAdvisory!, canUpdate: false },
+      };
+      expect(environmentProviderUpdateOffer(machineOnly, canManage)).toBeNull();
+    },
+  );
+
+  it("offers neither until the host has answered", () => {
+    expect(environmentProviderUpdateOffer(behind, undefined)).toBeNull();
+  });
 });
 
 describe("environment release checks", () => {
