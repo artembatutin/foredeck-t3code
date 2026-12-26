@@ -9,6 +9,7 @@ const { harness, stub } = vi.hoisted(() => ({
     emptyStates: [] as Array<{ title: string; actionLabel?: string; onAction?: () => void }>,
     readError: null as string | null,
     readRefreshes: 0,
+    mediaSources: [] as Array<{ name: string; mimeType: string } | undefined>,
   },
   stub: () => null,
 }));
@@ -84,7 +85,12 @@ vi.mock("../../state/use-selected-thread-worktree", () => ({
   useSelectedThreadWorktree: () => ({ selectedThreadCwd: "/repo" }),
 }));
 vi.mock("../../state/assets", () => ({ useFreshAssetUrl: () => ({ _tag: "Initial" }) }));
-vi.mock("../../state/mediaActions", () => ({ useMediaActions: () => ({ actions: [] }) }));
+vi.mock("../../state/mediaActions", () => ({
+  useMediaActions: (source: (typeof harness.mediaSources)[number]) => {
+    harness.mediaSources.push(source);
+    return { actions: source ? [{ id: "save", title: "Save or share", run: () => {} }] : [] };
+  },
+}));
 vi.mock("../layout/AdaptiveWorkspaceLayout", () => ({
   Inspector: stub,
   useAdaptiveWorkspaceLayout: () => ({ toggleAuxiliaryPane: () => {} }),
@@ -189,4 +195,20 @@ it("offers Try again on a workspace file that failed to read, reading it again",
   expect(unavailable?.actionLabel).toBe("Try again");
   unavailable?.onAction?.();
   expect(harness.readRefreshes).toBe(1);
+});
+
+it("gives an audio file the save and share actions in place of Copy path", () => {
+  harness.mediaSources.length = 0;
+  const ids = fileMenuIds(["sounds", "chime.mp3"]);
+  expect(harness.mediaSources.at(-1)).toMatchObject({ name: "chime.mp3", mimeType: "audio/mpeg" });
+  expect(ids).toContain("save");
+  expect(ids).not.toContain("copy-path");
+});
+
+it("keeps Copy path and no media source for a text file", () => {
+  harness.mediaSources.length = 0;
+  const ids = fileMenuIds(["README.md"]);
+  expect(harness.mediaSources.at(-1)).toBeUndefined();
+  expect(ids).toContain("copy-path");
+  expect(ids).not.toContain("save");
 });
