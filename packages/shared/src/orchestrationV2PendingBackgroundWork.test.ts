@@ -411,6 +411,22 @@ describe("derivePendingBackgroundWork kinds", () => {
       expect(backgroundWorkHoldsCompletion(tasks)).toBe(true);
     });
 
+    it.each([
+      [{ conflicting: true, failedChecks: ["ci"] }, "conflicting"],
+      [{ failedChecks: ["ci"], checksPending: true }, "checks-failed"],
+      [{ checksPending: true }, "checks-running"],
+      [{ checksPending: true, checksAwaitedSince: "2026-10-01T00:00:00.000Z" }, undefined],
+      [{ checksPending: false }, undefined],
+    ] as const)("says what the watch last saw: %o is %s", (seen, state) => {
+      const [task] = derivePendingBackgroundWork({
+        latestRun: { id: "run-1" as never, ordinal: 1, status: "completed" },
+        providerThreads: [],
+        turnItems: [],
+        pullRequests: [{ ...link(1, {}), watch: { ...watch, ...seen } }],
+      });
+      expect(task?.pullRequestState).toBe(state);
+    });
+
     it("stops a watch whose checks all finished from holding the thread, while still listing it", () => {
       const tasks = derivePendingBackgroundWork({
         latestRun: { id: "run-1" as never, ordinal: 1, status: "completed" },

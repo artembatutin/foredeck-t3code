@@ -811,6 +811,7 @@ export const pullRequestWakeTurn = (
     },
     watchStartedAt: watch.startedAt,
     ending: null,
+    changes: ["checks-failed"],
   };
 };
 

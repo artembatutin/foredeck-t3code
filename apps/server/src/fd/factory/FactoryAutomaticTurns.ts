@@ -9,6 +9,7 @@ import {
   AutomaticTurnDecisionError,
   AutomaticTurnGate,
   AutomaticTurnGateInstaller,
+  notNow,
   ran,
 } from "../../orchestration-v2/AutomaticTurnGate.ts";
 import * as FactoryActivity from "./FactoryActivity.ts";
@@ -166,10 +167,17 @@ const make = Effect.gen(function* () {
       ),
     );
 
+  /** A read that fails leaves the wake to the gate, which only costs its author a turn. */
+  const alreadyHandled = (turn: AutomaticTurn) =>
+    turn.kind === "pull_request_wake"
+      ? activity.handlesWake(turn).pipe(Effect.orElseSucceed(() => false))
+      : Effect.succeed(false);
+
   yield* installer.install(
     AutomaticTurnGate.of({
-      admit: Effect.fn("AutomaticTurnGate.admit")((turn, dispatch) =>
-        Effect.flatMap(route(turn), (to) =>
+      admit: Effect.fn("AutomaticTurnGate.admit")(function* (turn, dispatch) {
+        if (yield* alreadyHandled(turn)) return notNow("handled");
+        return yield* Effect.flatMap(route(turn), (to) =>
           to.type === "inline"
             ? judgeHostPolicy(turn, to.family).pipe(
                 Effect.mapError(failed(turn, "admission")),
@@ -187,8 +195,8 @@ const make = Effect.gen(function* () {
                   }),
                 ),
               ),
-        ),
-      ),
+        );
+      }),
       // A native wake can be kept for long, so its dispatch is judged when it runs, not when it
       // was handed; `allowed` lets a kept one that may not run yet wait rather than be lost.
       // oxlint-disable-next-line effecttsgo/effect-fn-opportunity -- only the gate's generic signature infers this turn's requirements as never.

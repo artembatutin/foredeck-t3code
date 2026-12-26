@@ -421,6 +421,7 @@ const turns = {
     },
     watchStartedAt: at,
     ending: null,
+    changes: ["checks-failed"],
   }),
   continuation: (settled = false): AutomaticTurnGate.RestartContinuationTurn => {
     const runId = RunId.make(fresh("run"));

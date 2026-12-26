@@ -159,6 +159,7 @@ interface Wake {
   readonly notification: OrchestrationV2Notification;
   readonly includesRemarks?: boolean;
   readonly ending: AutomaticTurnGate.PullRequestWakeTurn["ending"];
+  readonly changes?: AutomaticTurnGate.PullRequestWakeTurn["changes"];
 }
 
 /** A wake a pass holds back so each thread gets one for everything the pass found. */
@@ -402,10 +403,9 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
   });
 
   /**
-   * The orchestrator applies this only while the same watch is on, so a stop or restart
-   * that lands during the host read wins. A wake runs only once the automatic turn gate admits
-   * it; otherwise nothing is recorded, not even the watch's end the wake reports, and the next
-   * pass asks again. Succeeds with whether the update landed.
+   * Applied only while the same watch is on, so a stop or restart during the host read wins. A
+   * wake the gate holds back records nothing, not even the end it reports, so the next pass asks
+   * again; one it calls handled is recorded without a wake. Succeeds with whether it landed.
    */
   const record = Effect.fn("PullRequestWatchReactor.record")(function* (
     target: WatchTarget,
@@ -415,8 +415,8 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
   ) {
     const uuid = yield* random.uuidV4();
     const messageId = MessageId.make(`message:pr-watch:${uuid}`);
-    const sync = engine.dispatch({
-      type: "thread.pull-request-watch.sync",
+    const update = {
+      type: "thread.pull-request-watch.sync" as const,
       commandId: CommandId.make(`server:pr-watch:${target.thread.id}:${uuid}`),
       threadId: target.thread.id,
       ...identityOf(target.link),
@@ -424,23 +424,20 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
       watch: next,
       ...checksBeforeOf(target),
       ...(endedWatch === undefined ? {} : { endedWatch }),
-      ...(wake === undefined
-        ? {}
-        : {
-            wake: {
-              text: wake.text,
-              notification: wake.notification,
-              ...(wake.includesRemarks === undefined
-                ? {}
-                : { includesRemarks: wake.includesRemarks }),
-              messageId,
-            },
-          }),
-    });
+    };
     if (wake === undefined) {
-      yield* sync;
+      yield* engine.dispatch(update);
       return true;
     }
+    const sync = engine.dispatch({
+      ...update,
+      wake: {
+        text: wake.text,
+        notification: wake.notification,
+        ...(wake.includesRemarks === undefined ? {} : { includesRemarks: wake.includesRemarks }),
+        messageId,
+      },
+    });
     const outcome = yield* gate
       .admit(
         {
@@ -451,6 +448,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
           pullRequest: { ...identityOf(target.link), url: target.link.url },
           watchStartedAt: target.watch.startedAt,
           ending: wake.ending,
+          changes: wake.changes ?? [],
         },
         sync,
       )
@@ -465,6 +463,10 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
             }).pipe(Effect.as(AutomaticTurnGate.notNow("deferred"))),
         }),
       );
+    if (outcome._tag === "NotNow" && outcome.reason === "handled") {
+      yield* engine.dispatch(update);
+      return true;
+    }
     return outcome._tag === "Ran";
   });
 
@@ -908,6 +910,7 @@ export const makeWithSource = Effect.fn("PullRequestWatchReactor.makeWithSource"
             headSha: report.next.headSha,
             report,
           }),
+          changes: [...new Set(report.changes.map((change) => change.kind))],
           includesRemarks: report.changes.some((change) => change.kind === "remarks"),
           ending: report.exhausted ? ("comment-limit" as const) : null,
         };

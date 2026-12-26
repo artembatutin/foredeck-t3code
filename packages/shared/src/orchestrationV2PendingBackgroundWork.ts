@@ -438,11 +438,25 @@ export function pullRequestWatchTaskId(
   return `${PULL_REQUEST_WATCH_TASK_ID}${link.host.toLowerCase()}/${link.repository.toLowerCase()}#${link.number}`;
 }
 
+function pullRequestWatchState({
+  watch,
+  snapshot,
+}: PendingBackgroundWorkPullRequest): PendingBackgroundWorkTask["pullRequestState"] {
+  if (watch === undefined || (snapshot !== null && snapshot.state !== "open")) return undefined;
+  if (watch.conflicting) return "conflicting";
+  if (watch.failedChecks.length > 0) return "checks-failed";
+  // While `checksAwaitedSince` is set the host has shown no check yet, so none is known to run.
+  return watch.checksPending === true && watch.checksAwaitedSince == null
+    ? "checks-running"
+    : undefined;
+}
+
 function pullRequestWatchTasks(
   pullRequests: ReadonlyArray<PendingBackgroundWorkPullRequest> | undefined,
 ): Array<PendingBackgroundWorkTask> {
-  return (pullRequests ?? []).flatMap((link) =>
-    link.watch === undefined || link.source === "stack-dismissed"
+  return (pullRequests ?? []).flatMap((link) => {
+    const pullRequestState = pullRequestWatchState(link);
+    return link.watch === undefined || link.source === "stack-dismissed"
       ? []
       : [
           {
@@ -459,7 +473,8 @@ function pullRequestWatchTasks(
             link.snapshot?.state !== "merged"
               ? {}
               : { awaited: true as const }),
+            ...(pullRequestState === undefined ? {} : { pullRequestState }),
           },
-        ],
-  );
+        ];
+  });
 }

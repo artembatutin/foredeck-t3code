@@ -1371,6 +1371,8 @@ function kindUnionWithFallback<
   return Schema.Union([...members, unknownKind]);
 }
 
+const PullRequestWatchState = Schema.Literals(["conflicting", "checks-failed", "checks-running"]);
+
 const PendingBackgroundTaskFields = {
   command: Schema.optional(Schema.String),
   itemId: Schema.optional(TurnItemId),
@@ -1395,6 +1397,8 @@ const PendingBackgroundTaskFields = {
   needsUserAction: Schema.optional(Schema.Literal(true)),
   /** When `needsUserAction` was last turned on, stamped by the projection. */
   needsUserActionAt: Schema.optional(IsoDateTime),
+  /** What a pull request watch last saw that matters; absent when nothing is wrong or running. */
+  pullRequestState: Schema.optional(PullRequestWatchState),
 };
 
 export const OrchestrationV2PendingBackgroundTask = kindUnionWithFallback(

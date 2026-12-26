@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest";
-import { type ThreadId } from "@t3tools/contracts/baseSchemas";
+import { MessageId, type ThreadId } from "@t3tools/contracts/baseSchemas";
 import { PullRequestOperationError } from "@t3tools/contracts/pullRequest";
 import { SourceControlProviderKind } from "@t3tools/contracts/sourceControl";
 import { PullRequestProviderError } from "@t3tools/source-control-core/server/PullRequestProvider";
@@ -9,6 +9,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 
+import * as AutomaticTurnGate from "../../orchestration-v2/AutomaticTurnGate.ts";
 import * as Factory from "./index.ts";
 import {
   authorCommits,
@@ -26,6 +27,7 @@ import {
   authorAndReview,
   awaitedRun,
   itemStatus,
+  linkOf,
   passingReview,
   reviewPasses,
   statusWrites,
@@ -168,6 +170,40 @@ const deliverAgainstMovedBase = (world: Parameters<Parameters<typeof withProject
     return { author, baseTip };
   }).pipe(Effect.orDie);
 
+/** Presents the delivery's own watch wakes to the gate, as the watch reactor does. */
+const presentWake = (threadId: ThreadId) =>
+  Effect.gen(function* () {
+    const gate = yield* AutomaticTurnGate.AutomaticTurnGate;
+    const link = yield* linkOf(threadId, fakePullRequest.number);
+    const watch = link.watch ?? assert.fail("The delivery's pull request is not watched.");
+    const ran: Array<string> = [];
+    const handled = (changes: AutomaticTurnGate.PullRequestWakeTurn["changes"]) =>
+      gate
+        .admit(
+          {
+            kind: "pull_request_wake",
+            threadId,
+            messageId: MessageId.make(`message:pr-watch:${changes.join("-")}`),
+            key: link.url,
+            pullRequest: {
+              host: link.host,
+              repository: link.repository,
+              number: link.number,
+              url: link.url,
+            },
+            watchStartedAt: watch.startedAt,
+            ending: null,
+            changes,
+          },
+          Effect.sync(() => void ran.push(changes.join(","))),
+        )
+        .pipe(
+          Effect.map((outcome) => outcome._tag === "NotNow" && outcome.reason === "handled"),
+          Effect.orDie,
+        );
+    return { ran, handled };
+  });
+
 describe("Factory's automatic merge of a branch that conflicts with its base", () => {
   it.live("runs a conflict round on the author thread when the host refuses the merge", () => {
     const writes = statusWrites();
@@ -208,10 +244,21 @@ describe("Factory's automatic merge of a branch that conflicts with its base", (
           assert.include(turn, `\`${baseTip}\``);
           assert.include(turn, "- `export.ts`");
 
+          // The watch sees the conflict too. While the round merges the base only that is handled;
+          // with other news, or once the round is over, the author is woken.
+          const { ran, handled } = yield* presentWake(author.threadId);
+          assert.deepStrictEqual(yield* handled(["conflicting"]), true);
+          assert.deepStrictEqual(yield* handled(["no-checks"]), true);
+          assert.deepStrictEqual(yield* handled(["conflicting", "checks-failed"]), false);
+          assert.deepStrictEqual(ran, ["conflicting,checks-failed"]);
+
           // The round resolves, verify and review pass, and the PR stage merges again.
           const round = yield* awaitedRun(author.deliveryId);
           const resolved = yield* authorResolves(author.worktreePath, baseTip);
           yield* world.endRun(round.runId, "completed");
+          yield* drainFactory;
+          assert.deepStrictEqual(yield* handled(["conflicting"]), false);
+          assert.deepStrictEqual(yield* handled(["no-checks"]), true);
           yield* reviewPasses(world, author.deliveryId);
           yield* drainFactory;
 
@@ -224,7 +271,7 @@ describe("Factory's automatic merge of a branch that conflicts with its base", (
           assert.strictEqual(done.pullRequest?.outcome, "merged");
           assert.strictEqual(yield* itemStatus(world.itemRef), "done");
         }),
-      automatic(writes),
+      { ...automatic(writes), automaticTurnGate: true },
     );
   });
 

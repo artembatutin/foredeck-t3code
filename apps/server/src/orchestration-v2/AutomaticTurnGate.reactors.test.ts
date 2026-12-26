@@ -234,7 +234,7 @@ it.effect.each(
       reviewState: null,
     };
     let reads = 0;
-    let decision: "deferred" | "declined" | "error" | "admit" = answer;
+    let decision: "deferred" | "declined" | "handled" | "error" | "admit" = answer;
     const consults: Array<AutomaticTurnGate.AutomaticTurn> = [];
     // Watches earlier tests left on share these sweeps; their wakes are left as they are.
     const gate = AutomaticTurnGate.AutomaticTurnGate.of({
@@ -321,6 +321,7 @@ it.effect.each(
       pullRequest: { ...key, url },
       watchStartedAt: before!.startedAt,
       ending: wake === "checks" ? null : wake,
+      changes: wake === "checks" ? ["checks-failed"] : wake === "comment-limit" ? ["remarks"] : [],
     });
     assert.match(consults[0]!.messageId, /^message:pr-watch:/);
     yield* unchanged;
@@ -335,6 +336,18 @@ it.effect.each(
       logged.filter((text) => text === "pull request watch wake could not be decided").length,
       answer === "error" ? 2 : 0,
     );
+
+    if (wake === "checks" && answer === "declined") {
+      // Handled, the news is recorded as told without a run, so no later pass reports it.
+      decision = "handled";
+      yield* sweep;
+      yield* sweep;
+      assert.lengthOf(consults, 3);
+      assert.deepEqual((yield* watchOf)?.failedChecks, ["lint"]);
+      const records = yield* orchestrator.getThreadRecords(threadId, ["messages", "runs"]);
+      assert.deepEqual([records.messages, records.runs], [[], []]);
+      return;
+    }
 
     // Admitted, the wake lands under the message it was presented with.
     decision = "admit";
