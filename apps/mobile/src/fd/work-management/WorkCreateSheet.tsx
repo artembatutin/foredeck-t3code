@@ -101,7 +101,17 @@ export function WorkCreateSheet({ route }: StaticScreenProps<WorkCreateParams>) 
             <AppActivityIndicator colorClassName="accent-icon" />
           </View>
         ) : (
-          <ErrorBanner message={gt`Couldn't load Work sources: ${{ error: sourcesQuery.error }}`} />
+          <>
+            <ErrorBanner
+              message={gt`Couldn't load Work sources: ${{ error: sourcesQuery.error }}`}
+            />
+            <Button
+              tone="secondary"
+              label={gt`Try again`}
+              loading={sourcesQuery.isPending}
+              onPress={sourcesQuery.refresh}
+            />
+          </>
         )
       ) : source === undefined ? (
         <Text className="px-1 text-sm text-foreground-muted">
