@@ -7,7 +7,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import type { CodeQualityConnectionState } from "@t3tools/contracts/fd/code-quality";
 import { msg, T, useGT } from "gt-react";
 import { CircleAlertIcon, CircleCheckIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 
 import { SecretInput } from "../../components/settings/SecretInput";
 import { SettingsRow, SettingsSection } from "../../components/settings/settingsLayout";
@@ -115,6 +115,7 @@ function ConnectionEditor({
   const [token, setToken] = useState("");
   const [pending, setPending] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  const cancels = useRef(0);
 
   const entered = {
     projectId: project.id,
@@ -128,10 +129,12 @@ function ConnectionEditor({
   const run = async <A, E>(
     request: Promise<AtomCommandResult<A, E>>,
     done: (value: A) => Notice | null,
+    stale: () => boolean = () => false,
   ) => {
     setPending(true);
     const result = await request;
     setPending(false);
+    if (stale()) return false;
     setNotice(
       result._tag === "Success" ? done(result.value) : { ok: false, text: failureText(result) },
     );
@@ -156,13 +159,17 @@ function ConnectionEditor({
     setToken("");
     setNotice(null);
     setEditing(false);
+    cancels.current += 1;
   };
 
-  const check = (input: typeof entered) =>
-    run(
+  const check = (input: typeof entered) => {
+    const cancelsAtStart = cancels.current;
+    return run(
       test({ environmentId: project.environmentId, input: { ...input, triage: true } }),
       (result) => ({ ok: result.ok, text: result.message }),
+      () => cancels.current !== cancelsAtStart,
     );
+  };
 
   const setBlocks = async (gateBlocksDelivery: boolean) => {
     if (connection === null) return;
