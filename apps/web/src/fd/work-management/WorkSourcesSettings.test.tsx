@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   closeOnMergeKinds: new Set<string>(),
   connected: ["env-a"] as ReadonlyArray<string>,
   workflow: [] as ReadonlyArray<unknown>,
+  sourcesRead: { error: null as string | null, isPending: false, refresh: vi.fn() },
   save: vi.fn(),
 }));
 
@@ -68,7 +69,7 @@ vi.mock("../../components/settings/settingsLayout", () => {
 });
 vi.mock("../../components/ui/alert", () => {
   const passthrough = ({ children }: { children?: ReactNode }) => children ?? null;
-  return { Alert: passthrough, AlertDescription: passthrough };
+  return { Alert: passthrough, AlertAction: passthrough, AlertDescription: passthrough };
 });
 vi.mock("../../components/ui/badge", () => ({
   Badge: ({ children }: { children?: ReactNode }) => createElement("span", null, children),
@@ -133,12 +134,10 @@ vi.mock("../../components/ui/textarea", () => ({
   Textarea: (props: object) => createElement("textarea", props),
 }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: (atom: { readonly workflowOf?: string } | null) => ({
-    data:
-      atom?.workflowOf === undefined ? { sources: mocks.sources } : { statuses: mocks.workflow },
-    error: null,
-    isPending: false,
-  }),
+  useEnvironmentQuery: (atom: { readonly workflowOf?: string } | null) =>
+    atom?.workflowOf === undefined
+      ? { data: { sources: mocks.sources }, ...mocks.sourcesRead }
+      : { data: { statuses: mocks.workflow }, error: null, isPending: false },
 }));
 vi.mock("../../state/environments", () => ({
   useConnectedEnvironmentIds: () => mocks.connected,
@@ -276,6 +275,48 @@ describe("WorkSourcesSettings", () => {
     expect(text).toContain("Needs attention");
     expect(text).toMatch(/Tasks.*needs a token.*·.*The token was revoked\./);
     expect(text).not.toContain("auth required");
+  });
+
+  describe("a failed read of the sources", () => {
+    afterEach(() => {
+      mocks.sourcesRead = { error: null, isPending: false, refresh: vi.fn() };
+    });
+    const render = async () => {
+      let view!: ReactTestRenderer;
+      await act(async () => {
+        view = create(element());
+      });
+      views.push(view);
+      return view;
+    };
+
+    it("shows the error with Retry, which reads the sources again", async () => {
+      mocks.sources = [markdownSource(1)];
+      mocks.sourcesRead.error = "The environment is unreachable.";
+      const view = await render();
+      expect(JSON.stringify(view.toJSON())).toContain("The environment is unreachable.");
+      expect(templates(view)).toHaveLength(1);
+      const [retry] = buttonsNamed(view, "Retry");
+      expect(retry).toBeDefined();
+      await act(async () => {
+        retry!.props.onClick();
+      });
+      expect(mocks.sourcesRead.refresh).toHaveBeenCalledTimes(1);
+    });
+
+    it("greys Retry while the read runs", async () => {
+      mocks.sources = [];
+      mocks.sourcesRead.error = "The environment is unreachable.";
+      mocks.sourcesRead.isPending = true;
+      const view = await render();
+      expect(buttonsNamed(view, "Retry").map((button) => button.props.disabled)).toEqual([true]);
+    });
+
+    it("offers no Retry when the read did not fail", async () => {
+      mocks.sources = [markdownSource(1)];
+      const view = await render();
+      expect(buttonsNamed(view, "Retry")).toEqual([]);
+    });
   });
 
   describe("one Save for the whole card", () => {
