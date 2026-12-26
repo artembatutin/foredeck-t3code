@@ -20316,6 +20316,7 @@
     ["tier"],
     ", inte din hårdvara. Välj språk för balanserade rekommendationer."
   ],
+  "f322c50ed35dce57": "This connection can view transcription models but cannot change them.",
   "09239b357ef4f844": ["Filtrera efter språk: ", ["languagesLabel"]],
   "8718916fbebbc891": "Sök språk",
   "77dce8bc4cb85009": "Bläddra bland modeller efter språk",
@@ -21837,6 +21838,7 @@
       "v": "v"
     }
   ],
+  "c1c179f413048c8c": "This connection can read runs but not cancel them.",
   "6cab24f51bed3e5d": [
     "startade",
     " ",
