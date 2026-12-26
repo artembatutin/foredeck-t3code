@@ -18,6 +18,7 @@ const reactTests = [
   "src/features/threads/HandoffRequestCard.test.tsx",
   "src/features/threads/ThreadQueueControl.test.tsx",
   "src/features/threads/McpSignInSheet.test.tsx",
+  "src/features/workflows/WorkflowRunRouteScreen.test.tsx",
   "src/features/workflows/WorkflowStepCard.test.tsx",
   "src/features/threads/useSubmitAfterNativeImages.test.tsx",
   "src/features/threads/git/GitBranchesSheet.test.tsx",

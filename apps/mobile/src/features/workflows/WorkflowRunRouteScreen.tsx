@@ -50,7 +50,7 @@ export type WorkflowRunParams = {
   readonly runId: string;
 };
 
-function QuestionCard(props: {
+export function QuestionCard(props: {
   readonly environmentId: EnvironmentId;
   readonly question: WorkflowQuestion;
   readonly canAnswer: boolean;
@@ -63,10 +63,12 @@ function QuestionCard(props: {
   const view = readWorkflowQuestion(question);
   const gt = useGT();
   const [busy, setBusy] = useState<string | null>(null);
-  // Opened by a choice the server refuses without a reason; it goes with the answer sent next.
-  const [reason, setReason] = useState<{ readonly for: string; readonly text: string } | null>(
-    null,
-  );
+  // Goes with the answer sent next. `for` names a choice the server refuses without one;
+  // null when opened by "Add a reason".
+  const [reason, setReason] = useState<{
+    readonly for: string | null;
+    readonly text: string;
+  } | null>(null);
   const answer = useAtomCommand(serverEnvironment.answerWorkflowQuestion, {
     label: "workflow answer",
     reportFailure: false,
@@ -147,7 +149,7 @@ function QuestionCard(props: {
               placeholder={gt`Why, in a sentence. It goes with whichever answer you pick.`}
               onChangeText={(text) => setReason({ for: reason.for, text })}
             />
-            {reason.text.trim() !== "" ? null : (
+            {reason.for === null || reason.text.trim() !== "" ? null : (
               <Text className="text-xs text-foreground-muted">
                 <T>
                   <Var>{reason.for}</Var> needs a reason.
@@ -155,6 +157,14 @@ function QuestionCard(props: {
               </Text>
             )}
           </View>
+        )}
+        {reason !== null || !props.canAnswer ? null : (
+          <Button
+            tone="text"
+            label={gt`Add a reason`}
+            disabled={busy !== null}
+            onPress={() => setReason({ for: null, text: "" })}
+          />
         )}
         {thread === null || props.onOpenThread === null ? null : (
           <Button
