@@ -22,7 +22,12 @@ vi.mock("@effect/atom-react", () => ({ useAtomValue: () => new Map() }));
 vi.mock("../../components/ProviderIcon", () => ({ ProviderIcon: () => null }));
 vi.mock("../../components/ui/Button", () => ({
   Button: ({ label, disabled, loading, onPress }: ButtonProps) => (
-    <button type="button" disabled={Boolean(disabled || loading)} onClick={onPress}>
+    <button
+      type="button"
+      disabled={Boolean(disabled || loading)}
+      aria-busy={Boolean(loading)}
+      onClick={onPress}
+    >
       {label}
     </button>
   ),
@@ -147,6 +152,29 @@ describe("UsageAccessCard", () => {
       expect(card.button("Allow").disabled).toBe(true);
       await act(async () => finish({ _tag: "Success" }));
       expect(card.button("Allow").disabled).toBe(false);
+    } finally {
+      await card.unmount();
+    }
+  });
+
+  it.each([
+    ["Don't allow", "Allow"],
+    ["Allow", "Don't allow"],
+  ])("puts the spinner on %s alone while its answer saves", async (pressed, other) => {
+    let finish = (_value: { _tag: "Success" }) => {};
+    mutate.mockImplementationOnce(
+      () => new Promise<{ _tag: "Success" }>((resolve) => (finish = resolve)),
+    );
+    const card = await renderCard([prompt("claude", "claudeAgent")]);
+    const busy = (label: string) => card.button(label).getAttribute("aria-busy");
+    try {
+      await card.press(pressed);
+      expect(busy(pressed)).toBe("true");
+      expect(card.button(other).disabled).toBe(true);
+      expect(busy(other)).toBe("false");
+      await act(async () => finish({ _tag: "Success" }));
+      expect(busy(pressed)).toBe("false");
+      expect(busy(other)).toBe("false");
     } finally {
       await card.unmount();
     }

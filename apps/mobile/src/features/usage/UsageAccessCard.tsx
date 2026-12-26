@@ -47,7 +47,8 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
   });
   const providersByEnvironment = useAtomValue(environmentPresentations.providersByEnvironmentAtom);
   const [declined, setDeclined] = useState<ReadonlySet<string>>(() => new Set());
-  const [saving, setSaving] = useState(false);
+  const [savingAnswer, setSavingAnswer] = useState<"allow" | "deny" | null>(null);
+  const saving = savingAnswer !== null;
   const [error, setError] = useState<string | null>(null);
   const showEnvironment = new Set(prompts.map((prompt) => prompt.environmentId)).size > 1;
   // One agent leaves nothing to pick, so a decline kept from a longer list no longer applies.
@@ -63,7 +64,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
       setError(gt`Could not save usage access`);
       return;
     }
-    setSaving(true);
+    setSavingAnswer(allowSelected ? "allow" : "deny");
     setError(null);
     const results = await Promise.all(
       prompts.map((prompt, index) => {
@@ -87,7 +88,7 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
         });
       }),
     );
-    setSaving(false);
+    setSavingAnswer(null);
     const failure = results.find(
       (result) => result._tag === "Failure" && !isAtomCommandInterrupted(result),
     );
@@ -166,13 +167,14 @@ export function UsageAccessCard({ prompts }: { readonly prompts: readonly UsageA
             label={gt`Allow`}
             tone="primary"
             fullWidth
-            loading={saving}
-            disabled={prompts.every(isDeclined)}
+            loading={savingAnswer === "allow"}
+            disabled={saving || prompts.every(isDeclined)}
             onPress={() => void answer(true)}
           />
           <Button
             label={gt`Don't allow`}
             fullWidth
+            loading={savingAnswer === "deny"}
             disabled={saving}
             onPress={() => void answer(false)}
           />
