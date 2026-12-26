@@ -507,6 +507,72 @@ describe("ScheduledTasksSettings", () => {
     await expect.element(screen.getByText(VIEW_ONLY_NOTE)).not.toBeInTheDocument();
   });
 
+  describe("on a connection that can view but not change tasks", () => {
+    function viewOnlyRegistry() {
+      const registry = AtomRegistry.make();
+      registry.set(permissions.get(environmentId)!, false);
+      return registry;
+    }
+
+    it("opens a task's menu with Edit, and Run now and Delete greyed", async () => {
+      setup();
+      const registry = viewOnlyRegistry();
+      using _registry = { [Symbol.dispose]: () => registry.dispose() };
+      await using screen = await render(
+        <RegistryContext.Provider value={registry}>
+          <ScheduledTasksSettings />
+        </RegistryContext.Provider>,
+      );
+      const trigger = screen.getByRole("button", { name: "Actions for Review issues" });
+      await expect.element(trigger).toBeEnabled();
+      await userEvent.click(trigger);
+      await expect.element(page.getByRole("menuitem", { name: "Edit", exact: true })).toBeEnabled();
+      await expect
+        .element(page.getByRole("menuitem", { name: "Run now", exact: true }))
+        .toBeDisabled();
+      await expect
+        .element(page.getByRole("menuitem", { name: "Delete", exact: true }))
+        .toBeDisabled();
+    });
+
+    it("opens Edit with the full prompt and Save off", async () => {
+      setup();
+      const prompt = "Review open issues, then triage each by label and owner. ".repeat(8).trim();
+      state.tasks = [{ ...task, prompt }];
+      const registry = viewOnlyRegistry();
+      using _registry = { [Symbol.dispose]: () => registry.dispose() };
+      await using screen = await render(
+        <RegistryContext.Provider value={registry}>
+          <ScheduledTasksSettings />
+        </RegistryContext.Provider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
+      await userEvent.click(page.getByRole("menuitem", { name: "Edit", exact: true }));
+      await expect
+        .element(page.getByRole("textbox", { name: "Prompt", exact: true }))
+        .toHaveValue(prompt);
+      await expect.element(page.getByRole("button", { name: "Save task" })).toBeDisabled();
+    });
+
+    it("opens a webhook task's Deliveries", async () => {
+      setup();
+      state.tasks = [{ ...task, schedule: { type: "webhook", signature: null } }];
+      state.deliveries = { data: { deliveries: [] }, error: null };
+      const registry = viewOnlyRegistry();
+      using _registry = { [Symbol.dispose]: () => registry.dispose() };
+      await using screen = await render(
+        <RegistryContext.Provider value={registry}>
+          <ScheduledTasksSettings />
+        </RegistryContext.Provider>,
+      );
+      await userEvent.click(screen.getByRole("button", { name: "Actions for Review issues" }));
+      const deliveries = page.getByRole("menuitem", { name: "Deliveries" });
+      await expect.element(deliveries).toBeEnabled();
+      await userEvent.click(deliveries);
+      await expect.element(page.getByRole("dialog").getByText("No requests yet.")).toBeVisible();
+    });
+  });
+
   it("disables creation without a connected target", async () => {
     setup();
     state.connected = false;
