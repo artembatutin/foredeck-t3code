@@ -375,6 +375,103 @@ describe("factory_deliver next", () => {
   );
 });
 
+const incompleteMessage =
+  "Nothing Ready was started: a Work source of the project could not be listed whole, and Factory never starts an item past one it could not see.";
+
+/** `factory_deliver` with next, answered by a `startNext` that returns `result` and starts nothing. */
+const deliverNextReturning = (world: World, result: FactoryService.FactoryStartNextResult) =>
+  Effect.flatMap(FactoryService.FactoryService, (service) =>
+    deliver(threadIn(world.projectId), { next: true, projectId: world.projectId }).pipe(
+      Effect.provideService(FactoryService.FactoryService, {
+        ...service,
+        startNext: () => Effect.succeed(result),
+      }),
+    ),
+  );
+
+describe("factory_deliver next with nothing Ready", () => {
+  it.live("names the source, and the item and its files, that held the listing", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const result = yield* deliverNextReturning(world, {
+          type: "nothing_ready",
+          incomplete: true,
+          holding: {
+            sourceId: "source-1",
+            source: "Backlog",
+            item: {
+              ref: world.itemRef,
+              key: "fd-ab12cd",
+              files: ["fd-ab12cd-one.md", "fd-ab12cd-two.md"],
+              problem: "duplicate_id",
+            },
+          },
+        });
+        assert.isFalse(result.isFailure, JSON.stringify(result.result));
+        assert.deepStrictEqual(result.result, {
+          nothingReady: true,
+          incomplete: true,
+          holding: {
+            sourceId: "source-1",
+            source: "Backlog",
+            item: {
+              key: "fd-ab12cd",
+              files: ["fd-ab12cd-one.md", "fd-ab12cd-two.md"],
+              problem: "duplicate_id",
+            },
+          },
+          message: `${incompleteMessage} In the Work source Backlog, fd-ab12cd in fd-ab12cd-one.md could not be read (duplicate_id).`,
+        });
+        yield* assertNothingStarted(world);
+      }),
+    ),
+  );
+
+  it.live("names the source alone when no item is named", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const result = yield* deliverNextReturning(world, {
+          type: "nothing_ready",
+          incomplete: true,
+          holding: { sourceId: "source-1", source: "Backlog" },
+        });
+        assert.isFalse(result.isFailure, JSON.stringify(result.result));
+        assert.deepStrictEqual(result.result, {
+          nothingReady: true,
+          incomplete: true,
+          holding: { sourceId: "source-1", source: "Backlog" },
+          message: `${incompleteMessage} The Work source Backlog could not be read completely.`,
+        });
+      }),
+    ),
+  );
+
+  it.live("answers as before with no holding, or when the listing was whole", () =>
+    withProject(verifyCommands.passes, (world) =>
+      Effect.gen(function* () {
+        const unknown = yield* deliverNextReturning(world, {
+          type: "nothing_ready",
+          incomplete: true,
+        });
+        assert.deepStrictEqual(unknown.result, {
+          nothingReady: true,
+          incomplete: true,
+          message: incompleteMessage,
+        });
+        const whole = yield* deliverNextReturning(world, {
+          type: "nothing_ready",
+          incomplete: false,
+        });
+        assert.deepStrictEqual(whole.result, {
+          nothingReady: true,
+          incomplete: false,
+          message: "No Work item of the project is Ready, so nothing was started.",
+        });
+      }),
+    ),
+  );
+});
+
 interface InvalidCall {
   readonly name: string;
   readonly params: (world: World) => DeliverParams;
