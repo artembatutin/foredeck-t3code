@@ -16,15 +16,18 @@ import { View } from "react-native";
 import { AppText as Text } from "../../components/ui/AppText";
 import { Button } from "../../components/ui/Button";
 import { EmptyState } from "../../components/ui/EmptyState";
+import { ErrorBanner } from "../../components/ui/ErrorBanner";
 import { ListRow } from "../../components/ui/ListRow";
 import { ListSection } from "../../components/ui/ListSection";
 import { useOpenWorkspaceDetail } from "../../features/layout/useOpenWorkspaceDetail";
 import { useProject, useThreadShells } from "../../state/entities";
 import { useWorkspaceEnvironments } from "../../state/workspace";
 import { AssistantPage, FactRow, StagePill, TextRows, TonePill } from "./parts";
+import { ideaFooterState } from "./ideaFooter";
 import { missingRowState } from "./missingRow";
 import { assistantOverviewAtom, useAssistantThread } from "./state";
 import { useAssistantOverview } from "./useAssistantOverview";
+import { useOpenAssistant } from "./useOpenAssistant";
 
 export type AssistantIdeaParams = {
   readonly environmentId: EnvironmentId;
@@ -47,6 +50,7 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
   const project = useProject({ environmentId, projectId });
   const threads = useThreadShells();
   const manager = useAssistantThread(environmentId, projectId);
+  const { open, pending, failure } = useOpenAssistant();
   const idea = overview?.ideas.find(
     (entry) => entry.projectId === projectId && entry.ideaId === ideaId,
   );
@@ -96,6 +100,7 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
   const workerThread = availableWorkerThread(assignment, environmentId, threads);
   const item = capture?.work ? (idea.capture?.item ?? null) : null;
   const title = portfolioRowTitle(idea, idea.ideaId);
+  const footer = ideaFooterState({ conversationOpen: manager !== null, connected });
 
   return (
     <AssistantPage
@@ -104,15 +109,28 @@ export function AssistantIdeaScreen({ route }: StaticScreenProps<AssistantIdeaPa
       onRefresh={refresh}
       footer={
         <>
-          <Button
-            fullWidth
-            tone="primary"
-            label={gt`Review and start`}
-            disabled={manager === null}
-            onPress={() =>
-              navigation.navigate("AssistantReview", { environmentId, projectId, ideaId })
-            }
-          />
+          {footer.action === "review" ? (
+            <Button
+              fullWidth
+              tone="primary"
+              label={gt`Review and start`}
+              disabled={footer.disabled}
+              onPress={() =>
+                navigation.navigate("AssistantReview", { environmentId, projectId, ideaId })
+              }
+            />
+          ) : (
+            <Button
+              fullWidth
+              tone="primary"
+              icon="text.bubble"
+              label={pending ? gt`Opening conversation…` : gt`Start conversation`}
+              loading={pending}
+              disabled={footer.disabled}
+              onPress={() => void open(environmentId, projectId)}
+            />
+          )}
+          {failure ? <ErrorBanner message={failure.message} /> : null}
           {manager === null ? (
             <Text textRole="footnote" className="text-center text-foreground-muted">
               <T>Open the assistant's conversation on this environment to review this idea.</T>
