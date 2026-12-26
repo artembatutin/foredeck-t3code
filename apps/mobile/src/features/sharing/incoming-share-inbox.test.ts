@@ -122,6 +122,57 @@ describe("IncomingShareInbox", () => {
     expect([...persisted.values()]).toEqual([draft("share-first", "2026-07-16T07:59:00.000Z")]);
   });
 
+  function emptyDraftHarness(warnings: ReadonlyArray<string>) {
+    const clearPayloads = vi.fn();
+    const cleanup = vi.fn(async () => undefined);
+    const harness = createHarness({
+      clearPayloads,
+      buildDraft: async ({ id, createdAt }) => ({
+        draft: { ...draft(id, createdAt), text: "", attachments: [], warnings: [...warnings] },
+        cleanup,
+      }),
+    });
+    return { ...harness, clearPayloads, cleanup };
+  }
+
+  it("rejects a share with no content with every warning, one per line", async () => {
+    const { inbox, persisted, clearPayloads, cleanup } = emptyDraftHarness([
+      "a.heic could not be read.",
+      "b.heic could not be read.",
+    ]);
+
+    const error = await inbox.refresh({ ingestNative: true }).then(
+      () => undefined,
+      (reason: unknown) => reason,
+    );
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message.split("\n")).toEqual([
+      "a.heic could not be read.",
+      "b.heic could not be read.",
+    ]);
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(clearPayloads).toHaveBeenCalledOnce();
+    expect(persisted.size).toBe(0);
+  });
+
+  it("rejects a share with no content and one warning with that warning", async () => {
+    const { inbox } = emptyDraftHarness(["a.heic could not be read."]);
+
+    await expect(inbox.refresh({ ingestNative: true })).rejects.toThrow(
+      /^a\.heic could not be read\.$/,
+    );
+  });
+
+  it("rejects a share with no content and no warning as unsupported", async () => {
+    const { inbox, clearPayloads, cleanup } = emptyDraftHarness([]);
+
+    await expect(inbox.refresh({ ingestNative: true })).rejects.toThrow(
+      /^The shared content is not supported by the composer\.$/,
+    );
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(clearPayloads).toHaveBeenCalledOnce();
+  });
+
   it("does not acknowledge a supported payload when its durable write fails", async () => {
     const clearPayloads = vi.fn();
     const cleanup = vi.fn(async () => undefined);

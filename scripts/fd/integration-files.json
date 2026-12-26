@@ -79,6 +79,8 @@
     "apps/mobile/src/features/layout/workspace/useWorkspaceCompose.ts": "Labels the compose button the workspace toolbar shows on the threads tab New thread, not New chat.",
     "apps/mobile/src/features/sharing/incoming-share-model.ts": "Says an image shared to the phone whose bytes read as nothing is empty or could not be read, instead of saying it exceeds the 10 MB limit.",
     "apps/mobile/src/features/sharing/incoming-share-model.test.ts": "Checks that an image whose reader answers no bytes gives the empty warning and no attachment, beside the over-limit image case.",
+    "apps/mobile/src/features/sharing/incoming-share-inbox.ts": "Throws every warning of a share that imported nothing, one per line, instead of only the first, so the phone's import alert names each skipped item.",
+    "apps/mobile/src/features/sharing/incoming-share-inbox.test.ts": "Checks that a share with no content rejects with all its warnings one per line, with a single warning alone, and with the unsupported sentence when it has none.",
     "apps/mobile/src/features/sharing/incoming-share-storage.ts": "Words a failed share save, load or removal as a plain sentence for the phone's alert, keeping the operation and share id as error fields for the log.",
     "apps/mobile/src/features/sharing/incoming-share-storage.test.ts": "Checks that a share storage failure's message is a plain sentence per operation, without the share id or operation name.",
     "apps/mobile/src/features/files/FileMarkdownPreview.tsx": "Carries the saved file repository into nested Markdown media and image authorization.",
