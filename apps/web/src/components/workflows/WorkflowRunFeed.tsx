@@ -517,6 +517,11 @@ export function WorkflowRunFeed({
               </Button>
             )}
           </div>
+          {ended || canCancel ? null : (
+            <p className="text-xs text-muted-foreground">
+              <T>This connection can read runs but not cancel them.</T>
+            </p>
+          )}
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
             <WorkflowChip name={run.workflow} />
             <span>{run.workflow}</span>
