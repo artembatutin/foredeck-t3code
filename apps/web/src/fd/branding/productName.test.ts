@@ -11,6 +11,7 @@ const CONNECT_AGENT_SURFACE = "components/auth/ConnectAgentSurface.tsx";
 const LINKED_ENVIRONMENTS_SETTINGS = "components/settings/LinkedEnvironmentsSettings.tsx";
 const WELCOME_PAGE = "components/onboarding/WelcomePage.tsx";
 const SETTINGS_PANELS = "components/settings/SettingsPanels.tsx";
+const STANDALONE_PAGE = "components/ui/standalone-page.tsx";
 
 const FILES_THAT_NAME_THE_APP = [
   BOOT_ERROR,
@@ -60,6 +61,7 @@ const FILES_THAT_NAME_THE_APP = [
   "components/settings/ThemeImportDialog.tsx",
   "connection/platform.ts",
   "components/settings/SnapShotSettings.tsx",
+  STANDALONE_PAGE,
 ];
 
 const read = (file: string) => NodeFS.readFileSync(NodePath.join(SRC, file), "utf8");
@@ -111,5 +113,9 @@ describe("web app product name", () => {
     const source = read(SETTINGS_PANELS);
     expect(source).not.toContain("used by T3 Code");
     expect(source).toContain("optional tools used by ${{ product: APP_BASE_NAME }}.");
+  });
+
+  it("heads the pairing, agent sign-in and error pages with the product name, not the word Code", () => {
+    expect(read(STANDALONE_PAGE)).not.toContain(">Code<");
   });
 });
