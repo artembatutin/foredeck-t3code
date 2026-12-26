@@ -102,3 +102,27 @@ describe("assignee", () => {
     expect(description).toContain("title or body");
   });
 });
+
+describe("work_start_thread", () => {
+  const properties = () => parameterDescriptions(WorkToolkit.tools.work_start_thread);
+
+  it("tells the model prompt is added after the item's own prompt, which already carries the item", () => {
+    const description = properties().prompt?.description ?? "";
+    expect(description).toContain("after the item's own prompt");
+    expect(description).toContain("title, description and recent comments");
+  });
+
+  it("tells the model what workspace picks, its default and that breakdown ignores it", () => {
+    const description = properties().workspace?.description ?? "";
+    expect(description).toContain("project checkout");
+    expect(description).toContain("new worktree");
+    expect(description).toContain("project's default");
+    expect(description).toContain("breakdown");
+  });
+
+  it("tells the model branch is read only for a worktree and is otherwise named from the item", () => {
+    const description = properties().branch?.description ?? "";
+    expect(description).toContain("only with workspace");
+    expect(description).toContain("named from the item");
+  });
+});
