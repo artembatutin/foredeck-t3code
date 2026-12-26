@@ -25,6 +25,7 @@ const world = vi.hoisted(() => ({
   writable: true,
   proposal: null as unknown,
   detail: null as unknown,
+  reviewRead: { error: null as string | null, isPending: false, data: true, refresh: vi.fn() },
 }));
 
 vi.mock("react-native", () => ({
@@ -62,13 +63,15 @@ vi.mock("../../components/ui/Button", () => ({
   Button: ({
     label,
     disabled,
+    loading,
     onPress,
   }: {
     label: string;
     disabled?: boolean;
+    loading?: boolean;
     onPress: () => void;
   }) => (
-    <button aria-label={label} disabled={disabled} onClick={onPress}>
+    <button aria-label={label} disabled={disabled || loading} onClick={onPress}>
       {label}
     </button>
   ),
@@ -112,10 +115,15 @@ vi.mock("../../state/pull-requests", () => ({
   composerPullRequests: { detail: (request: object) => ({ detail: request }) },
 }));
 vi.mock("../../state/query", () => ({
-  useEnvironmentQuery: (request: { detail?: object }) => ({
-    data: request.detail === undefined ? { proposal: world.proposal } : world.detail,
-    error: null,
-  }),
+  useEnvironmentQuery: (request: { detail?: object }) =>
+    request.detail === undefined
+      ? {
+          data: world.reviewRead.data ? { proposal: world.proposal } : null,
+          error: world.reviewRead.error,
+          isPending: world.reviewRead.isPending,
+          refresh: world.reviewRead.refresh,
+        }
+      : { data: world.detail, error: null },
 }));
 vi.mock("../../state/use-atom-command", () => ({
   useAtomCommand: (command: "setDiscarded" | "post" | "fix" | "close") => world[command],
@@ -208,6 +216,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   world.writable = true;
   world.denied.clear();
+  world.reviewRead = { error: null, isPending: false, data: true, refresh: vi.fn() };
   world.detail = { provider: "gitlab", headSha: reviewedHead, author: null };
   container = document.createElement("div");
   document.body.append(container);
@@ -220,6 +229,41 @@ afterEach(() => {
 });
 
 describe("the agent review sheet", () => {
+  it("offers Try again under the error when the review could not load", () => {
+    world.reviewRead = { error: "offline", isPending: false, data: false, refresh: vi.fn() };
+    render();
+    expect(container.querySelector('[role="alert"]')?.textContent).toBe(
+      "Couldn't load the review: offline",
+    );
+    act(() => button("Try again")!.click());
+    expect(world.reviewRead.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the error and disables Try again while the read runs", () => {
+    world.reviewRead = { error: "offline", isPending: true, data: false, refresh: vi.fn() };
+    render();
+    expect(container.querySelector('[role="alert"]')).not.toBeNull();
+    expect(button("Try again")?.disabled).toBe(true);
+    act(() => button("Try again")!.click());
+    expect(world.reviewRead.refresh).not.toHaveBeenCalled();
+  });
+
+  it("offers no Try again while the review first loads", () => {
+    world.reviewRead = { error: null, isPending: true, data: false, refresh: vi.fn() };
+    render();
+    expect(button("Try again")).toBeNull();
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it("shows the empty note once a read finds no review", () => {
+    world.proposal = null;
+    render();
+    expect(button("Try again")).toBeNull();
+    expect(container.textContent).toContain(
+      "The agent has not proposed a review in this thread yet.",
+    );
+  });
+
   it("renders each concern state, the checks and what was not verified", () => {
     world.proposal = proposalOf([
       concern("a", 1),
