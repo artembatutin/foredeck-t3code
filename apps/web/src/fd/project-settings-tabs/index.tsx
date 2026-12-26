@@ -11,6 +11,8 @@ import { cn } from "../../lib/utils";
 import { CompactSettingRows } from "../setting-help";
 import { PROJECT_SETTINGS_TABS, type ProjectSettingsTab, projectSettingsTabForHash } from "./tabs";
 
+export { projectSettingsTabForHash };
+
 const TAB_LABELS: Readonly<Record<ProjectSettingsTab, string | Msg>> = {
   general: msg({ context: "project settings tab" })`General`,
   threads: msg({ context: "project settings tab" })`Threads`,
