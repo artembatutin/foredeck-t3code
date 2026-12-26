@@ -15,7 +15,7 @@ import { useConnectedEnvironmentIds } from "../../state/environments";
 import { useEnvironmentQuery } from "../../state/query";
 import { useEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
-import { FdNotice } from "../states";
+import { FdFailure, FdNotice } from "../states";
 import { jiraLabelDraft } from "./jiraLabel";
 import { SOURCE_KIND_LABELS, WorkRepairNotice, workCommandError } from "./shared";
 import { WorkSourceHealthNotice } from "./WorkSourceHealth";
@@ -189,7 +189,7 @@ function SourcesEditor({
     <>
       {query.error ? (
         <div className="px-3 py-3 sm:px-4">
-          <SourceNotice message={{ text: query.error, ok: false }} />
+          <FdFailure message={query.error} onRetry={query.refresh} retrying={query.isPending} />
         </div>
       ) : null}
       {sources.length === 0 && !query.isPending && !permitted ? (
