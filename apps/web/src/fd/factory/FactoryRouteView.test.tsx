@@ -131,6 +131,8 @@ const page = vi.hoisted(() => ({
   upNext: null as ReadonlyArray<FactoryUpNextList> | null,
   /** What every project's last automatic start found. */
   nextStatus: undefined as FactoryNextStatus | undefined,
+  /** The project chosen on an earlier visit, as storage holds it. */
+  remembered: null as string | null,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -154,6 +156,11 @@ vi.mock("./hooks", () => ({
     page.idleProjects = projects;
     return page.idle;
   },
+}));
+vi.mock("./projectFilter", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./projectFilter")>()),
+  readRememberedFactoryProject: () => page.remembered,
+  rememberFactoryProject: () => {},
 }));
 vi.mock("../../hooks/useLiveRefresh", () => ({ useLiveRefresh: () => {} }));
 vi.mock("../../hooks/useNowMinute", () => ({ useNowMinute: () => "2026-12-05T15:00" }));
@@ -277,6 +284,7 @@ afterEach(() => {
   page.idleProjects = [];
   page.upNext = null;
   page.nextStatus = undefined;
+  page.remembered = null;
 });
 
 const render = () => {
@@ -302,6 +310,30 @@ const timesSaid = (text: string, count: number) =>
   (text.match(new RegExp(`(?<![\\d#])${count}(?!\\d)`, "g")) ?? []).length;
 
 describe("FactoryRouteView", () => {
+  it("writes the project remembered from an earlier visit into its link, which Settings reads", () => {
+    const project = `${environmentId}:${projectB}`;
+    page.remembered = project;
+    act(() => {
+      renderer = create(<FactoryRouteView search={{ q: "fix" }} />);
+    });
+    expect(page.navigate).toHaveBeenCalledWith({
+      to: "/factory",
+      search: { q: "fix", project },
+      replace: true,
+    });
+  });
+
+  it("leaves a link that names its project, or all, as it is", () => {
+    page.remembered = `${environmentId}:${projectB}`;
+    for (const project of ["all", `${environmentId}:${projectA}`]) {
+      act(() => {
+        renderer = create(<FactoryRouteView search={{ project }} />);
+      });
+      act(() => renderer?.unmount());
+    }
+    expect(page.navigate).not.toHaveBeenCalled();
+  });
+
   it("says each count once outside the rows, with deliveries in two projects", () => {
     act(() => {
       renderer = create(<FactoryRouteView search={{}} />);

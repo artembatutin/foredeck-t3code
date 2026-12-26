@@ -139,6 +139,12 @@ export function FactoryRouteView({ search }: { search: FactorySearch }) {
   const chosen = factoryChosenProject(choices, search.project, readRememberedFactoryProject());
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the page's link for the sidebar, the palette and the shortcut to come back to
   useEffect(() => rememberFactorySearch(search), [search]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes a project chosen on an earlier visit into the URL, which Settings and other openers read
+  useEffect(() => {
+    if (search.project === undefined && chosen !== null) {
+      void navigate({ to: "/factory", search: { ...search, project: chosen }, replace: true });
+    }
+  }, [chosen, navigate, search]);
   const listArea = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   useFdListKeys(listArea, {
