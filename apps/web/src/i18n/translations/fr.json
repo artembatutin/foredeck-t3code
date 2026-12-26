@@ -20455,6 +20455,7 @@
   "d810ec7c6078968a": ["Supprimer ", ["name"]],
   "07eef13e9bd59a25": "Ajoutez des mots, séparés par des virgules",
   "79bd76f73cb78738": ["Ajouter un mot ou une expression au ", ["label"]],
+  "0f24eb49b4f9cef9": ["Remove alias ", ["alias"], " from ", ["term"]],
   "77c7740b0f77268b": ["Alias de ", ["term"]],
   "17cac761b50ad02a": "Faute d’orthographe",
   "3ea184a9c11fcf12": ["Ajouter un alias pour ", ["term"]],

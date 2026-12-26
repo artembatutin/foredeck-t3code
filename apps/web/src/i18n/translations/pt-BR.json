@@ -20373,6 +20373,7 @@
   "d810ec7c6078968a": ["Excluir ", ["name"]],
   "07eef13e9bd59a25": "Adicione palavras separadas por vírgulas",
   "79bd76f73cb78738": ["Adicionar uma palavra ou frase ao ", ["label"]],
+  "0f24eb49b4f9cef9": ["Remove alias ", ["alias"], " from ", ["term"]],
   "77c7740b0f77268b": ["Alias de ", ["term"]],
   "17cac761b50ad02a": "Erro de grafia",
   "3ea184a9c11fcf12": ["Adicionar um alias para ", ["term"]],
