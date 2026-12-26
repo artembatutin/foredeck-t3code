@@ -503,6 +503,17 @@ function WorkProjectView({
   useEffect(() => {
     if (projectKey !== null) rememberProjectFilters(projectKey, search);
   }, [projectKey, search]);
+  const unlinkedProject = projectsKnown && search.project === undefined ? projectKey : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- writes the project shown from storage or as the only one into the URL, which Settings and other openers read
+  useEffect(() => {
+    if (unlinkedProject !== null) {
+      void navigate({
+        to: "/work",
+        search: { ...search, project: unlinkedProject },
+        replace: true,
+      });
+    }
+  }, [navigate, search, unlinkedProject]);
   const layout: WorkLayout = search.layout ?? readStoredPreferences().layout ?? "list";
   const board = layout === "board";
   const sort: WorkSort = search.sortBy ?? "updated";
