@@ -1008,9 +1008,43 @@ function pullRequestWatchLabel(
   }
 }
 
+/** Who acts while a pull request is watched: the thread's agent, or Factory at a stage. */
+export type PullRequestWatchActor =
+  | { readonly type: "agent"; readonly fixingConflict: boolean }
+  | { readonly type: "factory"; readonly stage: string };
+
+/** One watch's whole line: who acts, then what the watch last saw. */
+function pullRequestWatchTitle(
+  task: OrchestrationV2PendingBackgroundTask,
+  waiting: boolean,
+  actor: PullRequestWatchActor | null,
+  resolve: M,
+): string {
+  const number = /#(\d+)$/u.exec(task.taskId)?.[1] ?? "";
+  if (actor?.type === "agent" && actor.fixingConflict) {
+    return resolve(msg`Agent is fixing the merge conflict in pull request #${{ number }}`);
+  }
+  const seen = {
+    conflicting: msg`Pull request #${{ number }} has a merge conflict`,
+    "checks-failed": msg`Checks failed on pull request #${{ number }}`,
+    "checks-running": msg`Checks are running on pull request #${{ number }}`,
+    none: msg`Watching pull request #${{ number }}`,
+  }[task.pullRequestState ?? "none"];
+  const state = resolve(seen);
+  if (actor?.type === "agent") return resolve(msg`Agent is working · ${{ state }}`);
+  if (actor?.type === "factory") {
+    return resolve(msg`Factory: ${{ stage: actor.stage }} · ${{ state }}`);
+  }
+  if (task.pullRequestState === "conflicting" || task.pullRequestState === "checks-failed") {
+    return resolve(msg`Agent is idle · ${{ state }}`);
+  }
+  return waiting ? resolve(msg`Waiting · ${{ label: state }}`) : state;
+}
+
 export function presentPendingBackgroundWork(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
   resolve: M = mSource,
+  watchActor: PullRequestWatchActor | null = null,
 ): PendingBackgroundWorkPresentation | null {
   if (tasks.length === 0) return null;
   const waiting = backgroundWorkHoldsCompletion(tasks);
@@ -1045,15 +1079,16 @@ export function presentPendingBackgroundWork(
     );
   const [only] = items;
   if (items.length === 1 && only !== undefined) {
+    const [task] = tasks;
+    if (task !== undefined && isPullRequestWatchTask(task)) {
+      return { title: pullRequestWatchTitle(task, waiting, watchActor, resolve), items, waiting };
+    }
     const noun = resolve(BACKGROUND_WORK_KINDS[only.kind].singular);
     const named = only.label !== noun;
     const title = named
       ? waiting
         ? resolve(msg`Waiting · ${{ label: only.label }}`)
-        : isPullRequestWatchTask(only)
-          ? // Nothing runs and nothing waits on it: the watch only listens.
-            only.label
-          : resolve(msg`Running · ${{ label: only.label }}`)
+        : resolve(msg`Running · ${{ label: only.label }}`)
       : backgroundWorkSingleTitle(only.kind, waiting, resolve);
     return { title, items, waiting };
   }
@@ -1077,6 +1112,7 @@ export function presentPendingBackgroundWork(
 export function splitPendingBackgroundWork(
   tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
   resolve: M = mSource,
+  watchActor: PullRequestWatchActor | null = null,
 ) {
   const forUser = presentPendingBackgroundWork(
     tasks.filter((task) => task.needsUserAction === true),
@@ -1100,6 +1136,7 @@ export function splitPendingBackgroundWork(
     background: presentPendingBackgroundWork(
       tasks.filter((task) => task.needsUserAction !== true),
       resolve,
+      watchActor,
     ),
   };
 }

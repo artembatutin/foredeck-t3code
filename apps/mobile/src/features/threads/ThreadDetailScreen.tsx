@@ -1,6 +1,8 @@
 import { leadingBoundary } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import { ChildThreadApprovals } from "./ChildThreadApprovals";
 import { useFormattingLocale } from "../../i18n/formattingLocale";
+import { pullRequestWatchActor } from "@t3tools/client-runtime/fd/factory";
+import { useFactoryThreadSignal } from "../../fd/factory";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { FORK_UNAVAILABLE } from "@t3tools/client-runtime/state/composer-dispatch";
 import { watchShownPage } from "./threadForkNavigation";
@@ -880,7 +882,16 @@ function ThreadDetailBody(
     setGoalCommandPending(false);
   };
   const tasks = props.selectedThread.pendingBackgroundTasks;
-  const { userAction, background } = splitPendingBackgroundWork(tasks, messages);
+  const { userAction, background } = splitPendingBackgroundWork(
+    tasks,
+    messages,
+    // The shell lists no background work during a live run, so only Factory can act here.
+    pullRequestWatchActor({
+      working: false,
+      turnItems: [],
+      factory: useFactoryThreadSignal(props.environmentId, props.selectedThread.id),
+    }),
+  );
   const extensionStatus = props.extensionStatuses?.length
     ? {
         label: `Pi · ${props.extensionStatuses.map((status) => status.text).join(" · ")}`,

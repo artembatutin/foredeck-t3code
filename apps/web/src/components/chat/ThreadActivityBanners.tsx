@@ -13,6 +13,7 @@ import {
 import {
   compactBackgroundWorkLabels,
   presentPendingBackgroundWork,
+  type PullRequestWatchActor,
   presentProviderGoal,
   providerGoalControls,
   type RunStopPresentation,
@@ -258,6 +259,7 @@ interface BackgroundWorkNowInput {
   readonly threadId: ThreadId;
   readonly tasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>;
   readonly turnItems: ThreadStructure["turnItems"];
+  readonly watchActor?: PullRequestWatchActor | null;
   readonly locale: string | undefined;
   readonly stopDisabled: boolean;
   readonly stopping: boolean;
@@ -275,7 +277,7 @@ function backgroundWorkNowItem(
   resolve: MessageResolver,
 ): ThreadNowItem | null {
   const { onOpenThread } = input;
-  const presentation = presentPendingBackgroundWork(input.tasks, resolve);
+  const presentation = presentPendingBackgroundWork(input.tasks, resolve, input.watchActor);
   if (presentation === null) return null;
   const rows = presentation.items.map((task) => {
     const itemKey =

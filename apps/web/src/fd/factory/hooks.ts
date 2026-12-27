@@ -181,15 +181,19 @@ const threadStatusAtom = Atom.family((environmentId: EnvironmentId) =>
   ),
 );
 
+const NO_THREAD_STATUS_ATOM = Atom.make(null);
+
 /**
  * What the thread's delivery says on its row: the status word while its next move is the owner's,
  * or its stage on its running author's thread; null otherwise. See `factoryThreadStatus`.
  */
 export function useFactoryThreadStatus(
   environmentId: EnvironmentId,
-  threadId: ThreadId,
+  threadId: ThreadId | null,
 ): Pick<FactoryStatusPresentation, "word" | "tone"> | null {
-  return useAtomValue(threadStatusAtom(environmentId)(threadId));
+  return useAtomValue(
+    threadId === null ? NO_THREAD_STATUS_ATOM : threadStatusAtom(environmentId)(threadId),
+  );
 }
 
 /**

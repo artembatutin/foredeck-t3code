@@ -1,7 +1,7 @@
 {
   "integrationFiles": {
     "packages/client-runtime/src/state/threadExecution.test.ts": "Checks the background work line of a pull request watch.",
-    "packages/client-runtime/src/state/threadExecution.ts": "Names what a pull request watch last saw on the background work line, and drops Running from a watch nothing waits on, for web and both mobile clients.",
+    "packages/client-runtime/src/state/threadExecution.ts": "Says on a single pull request watch's background work line who acts (the agent, Factory at a stage, or nobody) and what the watch last saw, for web and both mobile clients.",
     "packages/shared/src/orchestrationV2PendingBackgroundWork.test.ts": "Checks the state derived for a pull request watch task.",
     "packages/shared/src/orchestrationV2PendingBackgroundWork.ts": "Derives what a pull request watch last saw (a conflict, failed or running checks) where core derives the watch task.",
     "apps/web/src/components/chat/turnDetailAnnouncement.ts": "Names each announced agent message from `APP_BASE_NAME`, the heading the timeline gives it.",
@@ -552,7 +552,7 @@
     "apps/web/src/components/chat/runtimeModeConfig.ts": "Stops the shared Auto-accept edits description claiming every provider asks before all other actions, which is false where a sandbox covers commands.",
     "apps/mobile/src/features/threads/PendingApprovalCard.tsx": "Shows why an approval is asked and how long its choices last through the shared fd approvals wording, and labels the session choice honestly. Heads an approval without an app name by what it asks for, as the web does, rather than by its wire kind.",
     "apps/mobile/src/features/threads/PendingApprovalCard.test.tsx": "Checks an approval without an app name is headed by what it asks for and an app name still heads its own approval.",
-    "apps/mobile/src/features/threads/ThreadDetailScreen.tsx": "Gives the existing approval card the thread's mode, which says what the approval was not already covered by, and tells the question card when the host would refuse the turn its answer starts, with the handler that chooses another mode, and shows the shared fd force-stop alert after Force stop, the same one the machine warning shows.",
+    "apps/mobile/src/features/threads/ThreadDetailScreen.tsx": "Gives the existing approval card the thread's mode, which says what the approval was not already covered by, and tells the question card when the host would refuse the turn its answer starts, with the handler that chooses another mode, and shows the shared fd force-stop alert after Force stop, the same one the machine warning shows. Passes the thread's Factory stage to the background work line.",
     "apps/mobile/src/features/threads/ThreadSettingsSheet.tsx": "Passes the selected provider's driver to the mode choices, so Auto-accept edits says what it covers there.",
     "apps/mobile/src/features/threads/thread-settings-options.ts": "Words the mode choices through the shared fd approvals text for the selected provider, keeping the same choices.",
     "apps/web/src/components/chat/ComposerPendingApprovalActions.choices.test.tsx": "Verifies, with the menu open, that only provider-supplied choices are offered and that a session choice says it is for this session.",
@@ -1177,7 +1177,7 @@
     "apps/web/src/guestPage.ts": "Deleted with the guest page it located.",
     "apps/web/src/hooks/useThreadActionMenu.test.ts": "Stops passing the removed guest link flag. Checks the menu offers Regenerate title only while the environment's title generation is not off.",
     "apps/web/src/state/entities.ts": "Adds readEnvironmentServerConfig so the thread menu can check the environment's title generation setting.",
-    "apps/web/src/components/chat/useThreadLifecycle.tsx": "Makes the Regenerate title shortcut do nothing while title generation is off, through canRegenerateThreadTitle, matching the menus.",
+    "apps/web/src/components/chat/useThreadLifecycle.tsx": "Makes the Regenerate title shortcut do nothing while title generation is off, through canRegenerateThreadTitle, matching the menus. Passes who acts on a watched pull request to the background work line.",
     "apps/web/src/hooks/useThreadActionMenu.ts": "Drops the Share with guest action and its flag. Offers Regenerate title only through canRegenerateThreadTitle, so the command palette and chat header hide it while title generation is off, as the sidebar does.",
     "apps/web/src/routes/guest.tsx": "Deleted: the /guest route of the removed guest page.",
     "apps/web/src/routes/pair.tsx": "Drops the guest auth state, which only the removed guest page had.",
@@ -2094,6 +2094,7 @@
     "apps/mobile/src/features/sharing/incoming-share-inbox.ts": "Throws every warning of a share that imported nothing, one per line, instead of only the first, so the phone's import alert names each skipped item.",
     "apps/mobile/src/features/sharing/incoming-share-inbox.test.ts": "Checks that a share with no content rejects with all its warnings one per line, with a single warning alone, and with the unsupported sentence when it has none.",
     "apps/mobile/src/features/threads/ThreadArrangementSheet.tsx": "Mounts the fd section heading, so Snoozed and Settled show a chevron and are announced as buttons that open and close.",
-    "apps/mobile/src/features/workflows/WorkflowRunRouteScreen.test.tsx": "Checks that a question card offers Add a reason, which opens the reason field without saying a choice needs one, and sends the reason with the choice pressed next; that a choice requiring a reason opens the field and sends nothing; and that the button is not offered where the connection cannot answer and cannot be pressed while an answer is sent."
+    "apps/mobile/src/features/workflows/WorkflowRunRouteScreen.test.tsx": "Checks that a question card offers Add a reason, which opens the reason field without saying a choice needs one, and sends the reason with the choice pressed next; that a choice requiring a reason opens the field and sends nothing; and that the button is not offered where the connection cannot answer and cannot be pressed while an answer is sent.",
+    "apps/web/src/components/chat/ThreadActivityBanners.tsx": "Hands who acts on a watched pull request to the shared background work title."
   }
 }

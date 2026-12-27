@@ -310,6 +310,9 @@ export const FACTORY_REVIEWERS_MAX = 5;
 /** The label of the Ready items a project whose pipeline starts automatically starts by itself. */
 export const FACTORY_AUTOPILOT_LABEL = "autopilot";
 
+/** Opens the id of the message that asks a thread to resolve its pull request's conflicts. */
+export const FACTORY_CONFLICT_MESSAGE = "factory-merge-conflict-message:";
+
 /** The label of an item that waits on the owner: Factory never starts it by itself or next. */
 export const FACTORY_NEEDS_OWNER_LABEL = "needs-owner";
 

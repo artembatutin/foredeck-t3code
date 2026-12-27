@@ -5,6 +5,8 @@ import {
   gitCommandErrorDetail,
   thrownErrorMessage,
 } from "@t3tools/client-runtime/errors";
+import { pullRequestWatchActor } from "@t3tools/client-runtime/fd/factory";
+import { useFactoryThreadStatus } from "~/fd/factory";
 import type { EnvironmentServerConfig } from "@t3tools/client-runtime/connection";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { threadRuntimeCanArchive } from "@t3tools/client-runtime/state/models";
@@ -702,6 +704,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           onForceStop: () => void forceStop.forceStopThread(activeThread.id, runStop.runId),
         })
       : null;
+  const factoryStatus = useFactoryThreadStatus(environmentId, activeThreadId);
   const backgroundWorkNow = activeThread
     ? backgroundWorkNowItems(
         {
@@ -709,6 +712,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
           threadId: activeThread.id,
           tasks: activeBackgroundTasks,
           turnItems,
+          watchActor: pullRequestWatchActor({
+            working: runIsLive,
+            turnItems,
+            factory: factoryStatus,
+          }),
           locale,
           // Interrupt stops the active run first, not this work; the composer owns that Stop.
           stopDisabled: runIsLive || !canOperateThread || isStoppingBackgroundWork,

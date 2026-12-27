@@ -31,6 +31,7 @@ export {
   FactoryNotStarted,
   FactoryStartFailureReason,
   FACTORY_AUTOPILOT_LABEL,
+  FACTORY_CONFLICT_MESSAGE,
   FACTORY_NEEDS_OWNER_LABEL,
   factoryPickLifts,
   factoryLiftedPickOrder,
