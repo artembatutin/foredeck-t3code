@@ -546,6 +546,11 @@ function SettingsEditor({
           title={gt({ context: "Factory agent role" })`Author`}
           help={gt`Writes the change and fixes what verify or a reviewer sends back.`}
           defaultLabel={gt`Project default`}
+          note={
+            authorModel === null
+              ? gt`This project has no default model. Factory starts nothing until you choose one here.`
+              : undefined
+          }
           target={target}
           draft={draft}
           providers={providers}
@@ -801,15 +806,17 @@ function useRoleModelNote(
 function RoleRow({
   title,
   help,
+  note,
   ...props
-}: Omit<RoleModelProps, "label"> & { title: string; help: string }) {
+}: Omit<RoleModelProps, "label"> & { title: string; help: string; note?: string | undefined }) {
   const gt = useGT();
   const { role, draft, providers, disabled, onDraft } = props;
+  const modelNote = useRoleModelNote(providers, draft, role);
   return (
     <SettingsRow
       title={title}
       description={help}
-      status={useRoleModelNote(providers, draft, role)}
+      status={note ?? modelNote}
       resetAction={
         draft.roles[role] !== null ? (
           <SettingResetButton

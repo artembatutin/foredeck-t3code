@@ -11366,6 +11366,7 @@
   "b1cc3a49923bb122": "Models",
   "463cf90e3d342e7a": "Writes the change and fixes what verify or a reviewer sends back.",
   "ae4ea6adee0a9045": "Projektets standard",
+  "a13eb0dfb6e985a3": "This project has no default model. Factory starts nothing until you choose one here.",
   "48c012e3c3ca3092": "Reviews each change.",
   "9e57c6e9e09a9e51": "Same as author",
   "627e8ba6fe4626be": "Used for high-risk tasks and later rounds when the model offers it. It never lowers effort.",
