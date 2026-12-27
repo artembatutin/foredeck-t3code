@@ -1,4 +1,5 @@
 export { createFactoryEnvironmentAtoms, type EnvironmentTarget } from "./atoms.ts";
+export { pullRequestWatchActor } from "./watchActor.ts";
 export { factoryCreateFinish, type FactoryCreateFinish } from "./createFinish.ts";
 export { factoryFindingSeverity, factoryFindingsInOrder } from "./findingSeverity.ts";
 export {

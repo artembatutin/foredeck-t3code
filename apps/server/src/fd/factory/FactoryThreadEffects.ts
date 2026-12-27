@@ -20,6 +20,7 @@ import { RuntimeMode } from "@t3tools/contracts/providerPolicy";
 import { type ServerProvider, providerRuntimeModeRestriction } from "@t3tools/contracts/server";
 import { type WorktreeSetupSnapshot } from "@t3tools/contracts/worktreeSetup";
 import {
+  FACTORY_CONFLICT_MESSAGE,
   type FactoryCommand,
   type FactoryDeliveryExecution,
   FactoryDeliveryId,
@@ -382,7 +383,7 @@ export const isQuestionMessage = (messageId: string) => messageId.startsWith(QUE
 
 /** Whether the message asked its thread to resolve the pull request's conflicts with its base. */
 export const isConflictMessage = (messageId: string) =>
-  messageId.startsWith("factory-merge-conflict-message:");
+  messageId.startsWith(FACTORY_CONFLICT_MESSAGE);
 
 /**
  * The delivery that sent the message, when Factory sent it: each id names the delivery and the

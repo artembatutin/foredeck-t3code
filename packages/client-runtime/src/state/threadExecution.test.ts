@@ -35,6 +35,7 @@ import {
   threadRuntimeHasInterruptibleRun,
   deriveThreadPendingBackgroundTasks,
   presentPendingBackgroundWork,
+  type PullRequestWatchActor,
 } from "./threadExecution.ts";
 
 const now = DateTime.makeUnsafe("2026-07-28T10:00:00.000Z");
@@ -715,27 +716,47 @@ describe("usageLimitNoticeResetAt", () => {
 });
 
 describe("a pull request watch's line", () => {
-  const title = (extra: Partial<Parameters<typeof presentPendingBackgroundWork>[0][number]>) =>
-    presentPendingBackgroundWork([
-      {
-        taskId: "pull-request-watch:github.com/acme/app#62",
-        description: "Watching pull request #62",
-        kind: "monitor",
-        ...extra,
-      },
-    ])?.title;
+  const title = (
+    extra: Partial<Parameters<typeof presentPendingBackgroundWork>[0][number]>,
+    actor: PullRequestWatchActor | null = null,
+  ) =>
+    presentPendingBackgroundWork(
+      [
+        {
+          taskId: "pull-request-watch:github.com/acme/app#62",
+          description: "Watching pull request #62",
+          kind: "monitor",
+          ...extra,
+        },
+      ],
+      undefined,
+      actor,
+    )?.title;
 
   it("says what the watch saw, and only says Waiting while the thread waits on it", () => {
     expect(title({})).toBe("Watching pull request #62");
     expect(title({ pullRequestState: "conflicting" })).toBe(
-      "Watching pull request #62 · merge conflict",
+      "Agent is idle · Pull request #62 has a merge conflict",
     );
     expect(title({ pullRequestState: "checks-failed" })).toBe(
-      "Watching pull request #62 · checks failed",
+      "Agent is idle · Checks failed on pull request #62",
     );
     expect(title({ pullRequestState: "checks-running", awaited: true })).toBe(
-      "Waiting · Watching pull request #62 · checks running",
+      "Waiting · Checks are running on pull request #62",
     );
     expect(title({ taskId: "tail", description: "tail -f log" })).toBe("Running · tail -f log");
+  });
+
+  it("says who acts, never Waiting, while the agent or Factory works", () => {
+    const conflict = { pullRequestState: "conflicting", awaited: true } as const;
+    expect(title(conflict, { type: "agent", fixingConflict: true })).toBe(
+      "Agent is fixing the merge conflict in pull request #62",
+    );
+    expect(title(conflict, { type: "agent", fixingConflict: false })).toBe(
+      "Agent is working · Pull request #62 has a merge conflict",
+    );
+    expect(title(conflict, { type: "factory", stage: "Verify" })).toBe(
+      "Factory: Verify · Pull request #62 has a merge conflict",
+    );
   });
 });
