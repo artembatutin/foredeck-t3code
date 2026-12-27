@@ -1,6 +1,7 @@
 import type { EnvironmentId, ProjectId } from "@t3tools/contracts/baseSchemas";
 import type { ModelSelection } from "@t3tools/contracts/modelSelection";
 import type { ProviderInstanceId } from "@t3tools/contracts/providerInstance";
+import { resolveProjectProviderInstanceEnabled } from "@t3tools/contracts/settings";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import { createModelSelection, pickModelSelection } from "@t3tools/shared/model";
 import { useNavigate } from "@tanstack/react-router";
@@ -14,6 +15,7 @@ import { SETTINGS_PICKER_TRIGGER_CLASSNAME } from "../../components/settings/set
 import { useEnvironmentSettings } from "../../hooks/useSettings";
 import { getCustomModelOptionsByInstance } from "../../modelSelection";
 import { providerInstanceEntriesFor } from "../../providerInstances";
+import { useProject } from "../../state/entities";
 import { useEnvironmentProviders } from "../../state/environments";
 import { EMPTY_SERVER_PROVIDERS } from "../../state/server";
 
@@ -22,29 +24,37 @@ function useProjectModels(environmentId: EnvironmentId, projectId: ProjectId) {
   const resolve = useMessages();
   const settings = useEnvironmentSettings(environmentId);
   const providers = useEnvironmentProviders().get(environmentId) ?? EMPTY_SERVER_PROVIDERS;
+  const project = useProject({ environmentId, projectId });
   const entries = providerInstanceEntriesFor(providers, settings, projectId);
-  const projectDefault = resolveDefaultModelSettingsPresentation(
+  const saved = resolveProjectSettings(settings, projectId, project).settings.defaultModelSelection;
+  const savedDefault =
+    saved !== null && resolveProjectProviderInstanceEnabled(settings, projectId, saved.instanceId)
+      ? saved
+      : null;
+  const newThreadDefault = resolveDefaultModelSettingsPresentation(
     {
       entries,
       providers,
       settings: {
         ...settings,
-        defaultModelSelection: resolveProjectSettings(settings, projectId).settings
-          .defaultModelSelection,
+        defaultModelSelection: saved,
       },
       projectId,
     },
     resolve,
   ).selection;
-  return { settings, providers, entries, projectDefault };
+  return { settings, providers, entries, savedDefault, newThreadDefault };
 }
 
-/** The model new threads of a project start with on one environment. */
+/**
+ * The default model someone chose for a project on one environment, or null. The server runs agents
+ * of its own on nothing else: the model a new thread falls back to is no default there.
+ */
 export function useProjectDefaultModel(
   environmentId: EnvironmentId,
   projectId: ProjectId,
 ): ModelSelection | null {
-  return useProjectModels(environmentId, projectId).projectDefault;
+  return useProjectModels(environmentId, projectId).savedDefault;
 }
 
 /**
@@ -68,7 +78,7 @@ export function SettingsModelPicker({
   readonly environmentId: EnvironmentId;
   readonly projectId: ProjectId;
   readonly value: ModelSelection | null;
-  /** The model the default stands for; absent, it is the project's default model. */
+  /** The model the default stands for, null for none; absent, it is the project's default model. */
   readonly inherited?: ModelSelection | null | undefined;
   /** Names the default beside its model; absent, nothing is chosen until the user picks. */
   readonly defaultLabel?: string;
@@ -88,11 +98,12 @@ export function SettingsModelPicker({
 }) {
   const gt = useGT();
   const navigate = useNavigate();
-  const { settings, providers, entries, projectDefault } = useProjectModels(
+  const { settings, providers, entries, savedDefault, newThreadDefault } = useProjectModels(
     environmentId,
     projectId,
   );
-  const shown = value ?? inherited ?? projectDefault;
+  const standsFor = inherited === undefined ? savedDefault : inherited;
+  const shown = value ?? standsFor ?? newThreadDefault;
   if (shown === null) {
     return (
       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -120,9 +131,11 @@ export function SettingsModelPicker({
     .get(shown.instanceId)
     ?.find((candidate) => candidate.slug === shown.model);
   const unset =
-    defaultLabel === undefined
+    defaultLabel === undefined || (standsFor === null && inherited === undefined)
       ? gt`Choose a model`
-      : `${defaultLabel} · ${shownModel?.shortName ?? shownModel?.name ?? shown.model}`;
+      : standsFor === null
+        ? defaultLabel
+        : `${defaultLabel} · ${shownModel?.shortName ?? shownModel?.name ?? shown.model}`;
   const offered =
     entry !== undefined &&
     entry.enabled &&
